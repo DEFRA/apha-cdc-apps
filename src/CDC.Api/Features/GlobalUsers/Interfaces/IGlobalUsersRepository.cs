@@ -9,8 +9,8 @@ namespace CDC.Api.Features.GlobalUsers.Interfaces;
 public interface IGlobalUsersRepository
 {
     /// <summary>
-    /// Reads every user linked to an Entra ID identity (<c>SsoUserIdInt</c> set) via <c>spgaInternalUser</c>, ordered by full
-    /// name, including those who hold no global role yet.
+    /// Reads every internal user via <c>spgaInternalUser</c>: linked to an Entra ID identity (<c>SsoUserIdInt</c> set) or flagged as
+    /// internal (<c>IsInternal</c> = 1), ordered by full name, including those who hold no global role.
     /// </summary>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>Every global user; empty when there are none.</returns>

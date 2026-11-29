@@ -47,6 +47,7 @@ There is no journal table, so track what has been run here:
 | 0084-AddIsInternalIsExternalToUser.sql (run 0084, 0085 and 0086 together, in this order) | Y | | | |
 | 0085-MaintainIsInternalIsExternalInUserProcedures.sql (run before deploying the CDC.Api that sets `IsInternal` when a global user is added; needs 0082) | Y | | | |
 | 0086-BackfillIsInternalIsExternalOnUser.sql (one-time update of the users that exist) | Y | | | |
+| 0087-ListInternalUsersByIsInternal.sql (run before deploying the CDC.Api that lists Global users with `spgaInternalUser`; needs 0083 to 0086) | | | | |
 
 The original 0057/0062/0063 scripts (`spgUserBySsoUserIdExt`, `spgUserBySsoUserIdInt`,
 `spgUserByUserName`) were deleted and the rest renumbered - those procedures were superseded by
@@ -97,8 +98,9 @@ is not null. Until it has run the External users list is empty. The Global users
 users with `[SsoUserIdInt]` set. An external user the legacy site registered (legacy `[SsoUserId]` set) is not flagged until they first sign in
 through CIDM.
 
-CDC.Api no longer calls `spgaInternalUser`: Maintain global users lists the users holding a global role (`spgaGlobalUser`), as
-legacy did, so an added user is listed straight away and a user whose role is revoked drops off the list.
+0087 changes `spgaInternalUser` to list the internal users: `[SsoUserIdInt]` set or `IsInternal = 1`. CDC.Api calls it again for Maintain
+global users, so a global user added there is listed straight away (the add sets `IsInternal`), and a user whose global role is revoked
+stays on the list with no role. The legacy `spgaGlobalUser` is not changed; CDC.Api still calls it for the Disease Reviews author list.
 
 If this grows to the point where manually tracking applied scripts becomes error-prone, introduce
 a proper migration tool (e.g. DbUp) pointed at this same `Scripts` folder rather than changing how

@@ -10,14 +10,15 @@ using Dapper;
 namespace CDC.Api.Infrastructure.Repositories;
 
 /// <summary>
-/// Dapper implementation of <see cref="IGlobalUsersRepository"/>. The Global users list is the users holding a global role,
-/// as the legacy <c>GlobalUserList</c> CSLA object listed them, so an added user appears at once and a revoked one drops off.
+/// Dapper implementation of <see cref="IGlobalUsersRepository"/>. The Global users list is the internal users: those linked to an
+/// Entra ID identity (<c>SsoUserIdInt</c> set) or flagged as internal (<c>IsInternal</c>), whether or not they hold a global role.
 /// </summary>
 /// <param name="connectionFactory">Opens connections to the Surveillance Profiles database.</param>
 /// <param name="logger">Structured logger.</param>
 public sealed class GlobalUsersRepository(IDbConnectionFactory connectionFactory, ILogger<GlobalUsersRepository> logger)
     : IGlobalUsersRepository
 {
+    private const string GetInternalUsersProcedure = "spgaInternalUser";
     private const string GetRoleHoldersProcedure = "spgaGlobalUser";
     private const string GetUserProcedure = "spgUser";
     private const string FindByUsernameProcedure = "spgUserAuthorisation";
@@ -37,7 +38,7 @@ public sealed class GlobalUsersRepository(IDbConnectionFactory connectionFactory
 
     /// <inheritdoc />
     public Task<IReadOnlyList<GlobalUser>> GetGlobalUsersAsync(CancellationToken cancellationToken) =>
-        ReadUsersAsync(GetRoleHoldersProcedure, cancellationToken);
+        ReadUsersAsync(GetInternalUsersProcedure, cancellationToken);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<GlobalUser>> GetUsersWithGlobalRoleAsync(CancellationToken cancellationToken) =>
