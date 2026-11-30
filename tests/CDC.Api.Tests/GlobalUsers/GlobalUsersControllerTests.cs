@@ -64,10 +64,24 @@ public class GlobalUsersControllerTests
     public async Task Lookup_ReturnsOk()
     {
         var lookup = new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.NewUser };
-        mediator.Setup(sender => sender.Send(It.Is<LookupGlobalUserQuery>(query => query.UserName == @"D\a"), It.IsAny<CancellationToken>()))
+        mediator.Setup(sender => sender.Send(It.Is<LookupGlobalUserQuery>(query => query.UserName == @"D\a" && query.EmailAddress == null), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(lookup));
 
-        var response = await CreateController().Lookup(@"D\a", CancellationToken.None);
+        var response = await CreateController().Lookup(@"D\a", null, CancellationToken.None);
+
+        response.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeSameAs(lookup);
+    }
+
+    [Fact]
+    public async Task Lookup_PassesTheDirectoryEmailAddressToTheQuery()
+    {
+        var lookup = new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.ExistingUser };
+        mediator.Setup(sender => sender.Send(
+                It.Is<LookupGlobalUserQuery>(query => query.UserName == @"D\a" && query.EmailAddress == "jo.smith@example.test"),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(lookup));
+
+        var response = await CreateController().Lookup(@"D\a", "jo.smith@example.test", CancellationToken.None);
 
         response.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeSameAs(lookup);
     }
@@ -97,6 +111,22 @@ public class GlobalUsersControllerTests
             .ReturnsAsync(Result.Success(Unit.Value));
 
         var response = await CreateController().AddGlobalUser(request, CancellationToken.None);
+
+        response.Should().BeOfType<NoContentResult>();
+    }
+
+    [Fact]
+    public async Task UpdateGlobalUser_PassesTheDirectoryEmailAndObjectIdToTheCommand()
+    {
+        var id = Guid.NewGuid();
+        var objectId = Guid.NewGuid();
+        var request = Request() with { EmailAddress = "jo.smith@example.test", SsoUserIdInt = objectId };
+        mediator.Setup(sender => sender.Send(
+                It.Is<SaveGlobalUserCommand>(command => !command.IsNew && command.Id == id && command.EmailAddress == "jo.smith@example.test" && command.SsoUserIdInt == objectId),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(Unit.Value));
+
+        var response = await CreateController().UpdateGlobalUser(id, request, CancellationToken.None);
 
         response.Should().BeOfType<NoContentResult>();
     }
@@ -136,13 +166,13 @@ public class GlobalUsersControllerTests
         var id = Guid.NewGuid();
         service.Setup(s => s.GetGlobalUsersAsync(1, 10, GlobalUserSortColumn.FullName, false, It.IsAny<CancellationToken>())).ReturnsAsync(page);
         service.Setup(s => s.GetUsersWithGlobalRoleAsync(It.IsAny<CancellationToken>())).ReturnsAsync(roleHolders);
-        service.Setup(s => s.LookupAsync("u", It.IsAny<CancellationToken>())).ReturnsAsync(lookup);
+        service.Setup(s => s.LookupAsync("u", "u@example.test", It.IsAny<CancellationToken>())).ReturnsAsync(lookup);
         service.Setup(s => s.SaveAsync(It.IsAny<SaveGlobalUserCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success(Unit.Value));
         service.Setup(s => s.DeleteAsync(It.IsAny<DeleteGlobalUserCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success(Unit.Value));
 
         (await new GetGlobalUsersQueryHandler(service.Object).Handle(new GetGlobalUsersQuery(1, 10), CancellationToken.None)).Value.Should().BeSameAs(page);
         (await new GetUsersWithGlobalRoleQueryHandler(service.Object).Handle(new GetUsersWithGlobalRoleQuery(), CancellationToken.None)).Value.Should().BeSameAs(roleHolders);
-        (await new LookupGlobalUserQueryHandler(service.Object).Handle(new LookupGlobalUserQuery("u"), CancellationToken.None)).Value.Should().BeSameAs(lookup);
+        (await new LookupGlobalUserQueryHandler(service.Object).Handle(new LookupGlobalUserQuery("u", "u@example.test"), CancellationToken.None)).Value.Should().BeSameAs(lookup);
         (await new SaveGlobalUserCommandHandler(service.Object).Handle(new SaveGlobalUserCommand(id, true, "u", "f", "o", GlobalUserRole.ProfileEditor, false, []), CancellationToken.None)).IsSuccess.Should().BeTrue();
         (await new DeleteGlobalUserCommandHandler(service.Object).Handle(new DeleteGlobalUserCommand(id, []), CancellationToken.None)).IsSuccess.Should().BeTrue();
     }

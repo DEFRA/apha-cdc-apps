@@ -37,4 +37,13 @@ internal static partial class GlobalUsersLog
 
     [LoggerMessage(EventId = 1409, Level = LogLevel.Information, Message = "Retrieved {UserCount} users holding a global role")]
     public static partial void RetrievedUsersWithGlobalRole(this ILogger logger, int userCount);
+
+    [LoggerMessage(EventId = 1410, Level = LogLevel.Warning, Message = "Rejected saving global user {UserId}: the directory email address or object id is already recorded for another user")]
+    public static partial void GlobalUserDirectoryDetailsInUse(this ILogger logger, Guid userId);
+
+    [LoggerMessage(EventId = 1411, Level = LogLevel.Information, Message = "Saving global user {UserId} against the existing user {MatchedUserId}, which holds the directory email address")]
+    public static partial void GlobalUserMatchedByEmail(this ILogger logger, Guid userId, Guid matchedUserId);
+
+    [LoggerMessage(EventId = 1412, Level = LogLevel.Warning, Message = "Rejected saving global user {UserId}: {HolderCount} user records hold the directory email address")]
+    public static partial void GlobalUserEmailHeldByManyUsers(this ILogger logger, Guid userId, int holderCount);
 }

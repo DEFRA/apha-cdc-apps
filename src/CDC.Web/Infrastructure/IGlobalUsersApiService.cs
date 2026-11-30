@@ -23,9 +23,10 @@ public interface IGlobalUsersApiService
 
     /// <summary>Calls <c>GET /api/global-users/lookup</c>.</summary>
     /// <param name="userName">The username to look up.</param>
+    /// <param name="emailAddress">The email address the directory holds for the username, when known. A user record that holds it is the one found, whatever its username.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The lookup outcome and any details to pre-fill.</returns>
-    Task<GlobalUserLookupResult> LookupAsync(string userName, CancellationToken cancellationToken = default);
+    Task<GlobalUserLookupResult> LookupAsync(string userName, string? emailAddress = null, CancellationToken cancellationToken = default);
 
     /// <summary>Calls <c>POST /api/global-users</c>.</summary>
     /// <param name="request">The user to add.</param>

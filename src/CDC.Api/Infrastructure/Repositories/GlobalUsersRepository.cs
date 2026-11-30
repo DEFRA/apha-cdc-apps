@@ -10,14 +10,15 @@ using Dapper;
 namespace CDC.Api.Infrastructure.Repositories;
 
 /// <summary>
-/// Dapper implementation of <see cref="IGlobalUsersRepository"/>. The Global users list is the users holding a global role,
-/// as the legacy <c>GlobalUserList</c> CSLA object listed them, so an added user appears at once and a revoked one drops off.
+/// Dapper implementation of <see cref="IGlobalUsersRepository"/>. The Global users list is the internal users: those linked to an
+/// Entra ID identity (<c>SsoUserIdInt</c> set) or flagged as internal (<c>IsInternal</c>), whether or not they hold a global role.
 /// </summary>
 /// <param name="connectionFactory">Opens connections to the Surveillance Profiles database.</param>
 /// <param name="logger">Structured logger.</param>
 public sealed class GlobalUsersRepository(IDbConnectionFactory connectionFactory, ILogger<GlobalUsersRepository> logger)
     : IGlobalUsersRepository
 {
+    private const string GetInternalUsersProcedure = "spgaInternalUser";
     private const string GetRoleHoldersProcedure = "spgaGlobalUser";
     private const string GetUserProcedure = "spgUser";
     private const string FindByUsernameProcedure = "spgUserAuthorisation";
@@ -30,6 +31,15 @@ public sealed class GlobalUsersRepository(IDbConnectionFactory connectionFactory
     /// <summary>The message <c>spiGlobalUser</c> raises when a new user's username is already in use.</summary>
     private const string DuplicateUsernameMessageFragment = "already a user with the specified username";
 
+    /// <summary>The message <c>spiGlobalUser</c> raises when another user already holds the email address.</summary>
+    private const string DuplicateEmailMessageFragment = "already a user with the specified email address";
+
+    /// <summary>The message <c>spiGlobalUser</c> raises when another user is already linked to the directory account.</summary>
+    private const string DirectoryAccountLinkedMessageFragment = "directory account is already linked";
+
+    /// <summary>The unique index on <c>SsoUserIdInt</c>, which reports the same conflict when two saves race past the procedure's check.</summary>
+    private const string SsoUserIdIntIndexName = "IX_User_SsoUserIdInt";
+
     private const int RowVersionLength = 8;
     private const int UserNameMaxLength = 50;
     private const int NameMaxLength = 100;
@@ -37,7 +47,7 @@ public sealed class GlobalUsersRepository(IDbConnectionFactory connectionFactory
 
     /// <inheritdoc />
     public Task<IReadOnlyList<GlobalUser>> GetGlobalUsersAsync(CancellationToken cancellationToken) =>
-        ReadUsersAsync(GetRoleHoldersProcedure, cancellationToken);
+        ReadUsersAsync(GetInternalUsersProcedure, cancellationToken);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<GlobalUser>> GetUsersWithGlobalRoleAsync(CancellationToken cancellationToken) =>
@@ -150,6 +160,38 @@ public sealed class GlobalUsersRepository(IDbConnectionFactory connectionFactory
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<GlobalUser>> FindUsersByEmailAddressAsync(string emailAddress, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+
+        try
+        {
+            var parameters = new DynamicParameters();
+            parameters.Add("@EmailAddress", emailAddress, DbType.AnsiString, size: EmailMaxLength);
+
+            await using var reader = await connection.ExecuteReaderAsync(new CommandDefinition(
+                UserStoredProcedures.GetByEmailAddress,
+                parameters,
+                commandType: CommandType.StoredProcedure,
+                cancellationToken: cancellationToken));
+
+            var users = new List<GlobalUser>();
+
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                users.Add(ReadEmailHolder(reader));
+            }
+
+            return users;
+        }
+        catch (DbException exception)
+        {
+            logger.StoredProcedureFailed(exception, UserStoredProcedures.GetByEmailAddress);
+            throw;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task SaveGlobalUserAsync(GlobalUser user, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -185,6 +227,16 @@ public sealed class GlobalUsersRepository(IDbConnectionFactory connectionFactory
             if (HasMessage(exception, DuplicateUsernameMessageFragment))
             {
                 throw new DuplicateUsernameException($"The username '{user.UserName}' is already in use.", exception);
+            }
+
+            if (HasMessage(exception, DuplicateEmailMessageFragment))
+            {
+                throw new DirectoryDetailsInUseException("The email address from the directory is already recorded for another user.", exception);
+            }
+
+            if (HasMessage(exception, DirectoryAccountLinkedMessageFragment) || HasMessage(exception, SsoUserIdIntIndexName))
+            {
+                throw new DirectoryDetailsInUseException("The directory account is already linked to another user.", exception);
             }
 
             throw HasMessage(exception, ConcurrencyMessageFragment)
@@ -229,6 +281,24 @@ public sealed class GlobalUsersRepository(IDbConnectionFactory connectionFactory
         }
 
         return isPolicyProfileUser ? GlobalUserRole.PolicyProfileUser : GlobalUserRole.None;
+    }
+
+    // Columns are read by name: the procedure is shared with CIDM sign-in and gained SsoUserIdInt in a later script.
+    private static GlobalUser ReadEmailHolder(DbDataReader reader)
+    {
+        var ssoUserIdOrdinal = reader.GetOrdinal("SsoUserId");
+
+        return new GlobalUser
+        {
+            Id = reader.GetGuid(reader.GetOrdinal("Id")),
+            UserName = reader.GetString(reader.GetOrdinal("UserName")),
+            FullName = reader.GetString(reader.GetOrdinal("FullName")),
+            Organisation = reader.GetString(reader.GetOrdinal("Organisation")),
+            SubscribedToReviewEmails = reader.GetBoolean(reader.GetOrdinal("SubscribedToReviewEmails")),
+            Role = ToRole(reader.GetBoolean(reader.GetOrdinal("IsProfileEditor")), reader.GetBoolean(reader.GetOrdinal("IsPolicyProfileUser"))),
+            IsSsoUser = !reader.IsDBNull(ssoUserIdOrdinal) && reader.GetGuid(ssoUserIdOrdinal) != Guid.Empty,
+            LastUpdated = (byte[])reader.GetValue(reader.GetOrdinal("LastUpdated"))
+        };
     }
 
     private static bool HasMessage(DbException exception, string fragment) =>
