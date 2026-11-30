@@ -247,7 +247,7 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
                 break;
 
             default:
-                if (result.Outcome == GlobalUserLookupOutcome.NewUser)
+                if (result.Outcome is GlobalUserLookupOutcome.NewUser or GlobalUserLookupOutcome.NotFound)
                 {
                     LookupWarning = "The user is not currently in the profiles system.";
                 }

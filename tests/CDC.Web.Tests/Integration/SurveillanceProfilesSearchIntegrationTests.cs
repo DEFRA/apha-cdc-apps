@@ -172,7 +172,7 @@ public class SurveillanceProfilesSearchIntegrationTests
 
         var body = await GetResultsPartialAsync(results, "?DisplayPublished=true");
 
-        Assert.Matches("<strong>Published current version: 3\\.0</strong>\\s*<span class=\"govuk-!-margin-left-2\">01/03/2025</span> -\\s*<span>\\(Public\\)</span>", body);
+        Assert.Matches("<strong id=\"current-version-[^\"]+\">Published current version: 3\\.0</strong>\\s*<span class=\"govuk-!-margin-left-2\">01/03/2025</span> -\\s*<span>\\(Public\\)</span>", body);
         Assert.Contains("<span class=\"app-profile-card__version-dates\">01/06/2024 - 01/03/2025 (Public)</span>", body);
         Assert.Contains("<span class=\"app-profile-card__version-dates\">01/01/2024 - 01/06/2024</span>", body);
     }

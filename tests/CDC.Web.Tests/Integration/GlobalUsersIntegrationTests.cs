@@ -11,7 +11,7 @@ namespace CDC.Web.Tests.Integration;
 public class GlobalUsersIntegrationTests
 {
     [Fact]
-    public async Task GlobalUsers_OffersDeleteOnlyToUsersWhoHoldAGlobalRole()
+    public async Task GlobalUsers_OffersDeleteToEveryUserExceptTheSignedInUser()
     {
         var holder = User("Has Role", GlobalUserRole.ProfileEditor);
         var noRole = User("No Role", GlobalUserRole.None);
@@ -30,7 +30,7 @@ public class GlobalUsersIntegrationTests
         Assert.Contains($"EditUserId={holder.Id}", body, StringComparison.Ordinal);
         Assert.Contains($"EditUserId={noRole.Id}", body, StringComparison.Ordinal);
         Assert.Contains($"id=\"delete-global-user-{holder.Id}\"", body, StringComparison.Ordinal);
-        Assert.DoesNotContain($"delete-global-user-{noRole.Id}", body, StringComparison.Ordinal);
+        Assert.Contains($"id=\"delete-global-user-{noRole.Id}\"", body, StringComparison.Ordinal);
     }
 
     private static GlobalUserDto User(string fullName, GlobalUserRole role) => new()
