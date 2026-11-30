@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using CDC.Common.Contracts;
-using CDC.Graph;
 using CDC.Web.Authorization.Constants;
 using CDC.Web.Features.Account;
 using CDC.Web.Infrastructure;
@@ -35,20 +34,14 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
         LoggerMessage.Define<Guid>(LogLevel.Error, new EventId(3, nameof(LogFailedToSaveUserMessage)), "Failed to save global user '{UserId}'");
     private static readonly Action<ILogger, Guid, Exception?> LogFailedToDeleteUserMessage =
         LoggerMessage.Define<Guid>(LogLevel.Error, new EventId(4, nameof(LogFailedToDeleteUserMessage)), "Failed to delete global user '{UserId}'");
-    private static readonly Action<ILogger, Exception?> LogGraphLookupFailedMessage =
-        LoggerMessage.Define(LogLevel.Warning, new EventId(5, nameof(LogGraphLookupFailedMessage)), "Microsoft Graph lookup failed; the new user's details were left blank");
-    private static readonly Action<ILogger, Exception?> LogGraphDetailsFailedMessage =
-        LoggerMessage.Define(LogLevel.Warning, new EventId(6, nameof(LogGraphDetailsFailedMessage)), "Microsoft Graph lookup failed; the new user was saved without a directory email address or object id");
 
     private readonly IGlobalUsersApiService globalUsersApiService;
-    private readonly IGraphClient graphClient;
     private readonly ILogger<GlobalUsersModel> logger;
 
-    public GlobalUsersModel(IGlobalUsersApiService globalUsersApiService, IGraphClient graphClient, ILogger<GlobalUsersModel> logger)
+    public GlobalUsersModel(IGlobalUsersApiService globalUsersApiService, ILogger<GlobalUsersModel> logger)
         : base("Global users")
     {
         this.globalUsersApiService = globalUsersApiService;
-        this.graphClient = graphClient;
         this.logger = logger;
     }
 
@@ -144,6 +137,9 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
     /// <summary>Gets a value indicating whether the add/edit form (role, names) is shown.</summary>
     public bool ShowForm { get; private set; }
 
+    /// <summary>Gets the non-blocking warning shown when the looked-up username is not yet in the system.</summary>
+    public string? LookupWarning { get; private set; }
+
     /// <summary>Gets the per-field validation errors, keyed by the field's element id.</summary>
     public IReadOnlyDictionary<string, string> FieldErrors { get; private set; } = new Dictionary<string, string>();
 
@@ -197,7 +193,7 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
 
         if (userName.Length == 0)
         {
-            FieldErrors = new Dictionary<string, string> { [UserNameField] = "Please enter a username" };
+            FieldErrors = new Dictionary<string, string> { [UserNameField] = "Enter a username." };
             return Page();
         }
 
@@ -214,11 +210,6 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
             return Page();
         }
 
-        if (result.Outcome == GlobalUserLookupOutcome.NewUser)
-        {
-            result = await EnrichFromDirectoryAsync(result, cancellationToken);
-        }
-
         switch (result.Outcome)
         {
             case GlobalUserLookupOutcome.Blocked:
@@ -229,15 +220,16 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
                 FieldErrors = new Dictionary<string, string> { [UserNameField] = "SSO users cannot be given global access rights." };
                 break;
 
-            case GlobalUserLookupOutcome.NotFound:
-                FieldErrors = new Dictionary<string, string> { [UserNameField] = "The user is not currently in the profiles system." };
-                break;
-
             case GlobalUserLookupOutcome.InvalidFormat:
                 FieldErrors = new Dictionary<string, string> { [UserNameField] = "Enter a username in the format Domain\\UserId." };
                 break;
 
             default:
+                if (result.Outcome == GlobalUserLookupOutcome.NewUser)
+                {
+                    LookupWarning = "The user is not currently in the profiles system.";
+                }
+
                 IsNewUser = true;
                 IsExistingUser = result.Outcome == GlobalUserLookupOutcome.ExistingUser;
                 UserId = result.Id;
@@ -280,13 +272,6 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
             SubscribedToReviewEmails = SubscribedToReviewEmails,
             LastUpdated = LastUpdated
         };
-
-        // The directory details are read again here, never taken from the form, so a tampered post cannot link a user to another
-        // person's directory account.
-        if (IsNewUser)
-        {
-            request = await WithDirectoryDetailsAsync(request, cancellationToken);
-        }
 
         GlobalUserActionResult result;
 
@@ -398,7 +383,7 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
 
         if (Role is not (GlobalUserRole.ProfileEditor or GlobalUserRole.PolicyProfileUser))
         {
-            errors["Role"] = "Please select a valid role";
+            errors["Role"] = "Select a role.";
         }
         else if (IsEditingSelf && Role != GlobalUserRole.ProfileEditor)
         {
@@ -407,7 +392,7 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
 
         if (string.IsNullOrWhiteSpace(FullName))
         {
-            errors["FullName"] = "Please enter a full name";
+            errors["FullName"] = "Enter a full name.";
         }
         else if (FullName.Trim().Length > NameMaxLength)
         {
@@ -416,7 +401,7 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
 
         if (string.IsNullOrWhiteSpace(Organisation))
         {
-            errors["Organisation"] = "Please enter an organisation";
+            errors["Organisation"] = "Enter an organisation.";
         }
         else if (Organisation.Trim().Length > NameMaxLength)
         {
@@ -425,66 +410,6 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
 
         return errors;
     }
-
-    /// <summary>Pre-fills a new user's name from the directory. A failed lookup is logged and the name left blank, so adding by hand still works.</summary>
-    private async Task<GlobalUserLookupResult> EnrichFromDirectoryAsync(GlobalUserLookupResult result, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var directoryUser = await FindDirectoryUserAsync(result.UserName, cancellationToken);
-
-            if (directoryUser is null)
-            {
-                return new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.NotFound };
-            }
-
-            var name = directoryUser.DisplayName;
-
-            return result with { FullName = name.Length > NameMaxLength ? name[..NameMaxLength] : name };
-        }
-        catch (GraphException exception)
-        {
-            LogGraphLookupFailedMessage(logger, exception);
-
-            return result;
-        }
-    }
-
-    /// <summary>
-    /// Adds the directory email address and object id to a new user's request. A failed or empty lookup is logged and the user is
-    /// saved without them, because the first sign-in records both anyway.
-    /// </summary>
-    private async Task<SaveGlobalUserRequest> WithDirectoryDetailsAsync(SaveGlobalUserRequest request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var directoryUser = await FindDirectoryUserAsync(request.UserName, cancellationToken);
-
-            if (directoryUser is null)
-            {
-                return request;
-            }
-
-            var mail = directoryUser.Mail?.Trim();
-            Guid? objectId = Guid.TryParse(directoryUser.Id, out var parsedObjectId) ? parsedObjectId : null;
-
-            return request with
-            {
-                EmailAddress = string.IsNullOrEmpty(mail) ? null : mail,
-                SsoUserIdInt = objectId
-            };
-        }
-        catch (GraphException exception)
-        {
-            LogGraphDetailsFailedMessage(logger, exception);
-
-            return request;
-        }
-    }
-
-    // The directory matches on the logon name alone; the legacy DOMAIN\ prefix is not a Graph property.
-    private Task<GraphUser?> FindDirectoryUserAsync(string userName, CancellationToken cancellationToken) =>
-        graphClient.FindUserBySamAccountNameAsync(userName[(userName.IndexOf('\\', StringComparison.Ordinal) + 1)..], cancellationToken);
 
     private async Task LoadUsersAsync(CancellationToken cancellationToken)
     {
