@@ -2,7 +2,7 @@
 @using CDC.Web.Authorization.Services
 @inject INavigationAuthorizationService NavigationAuthorizationService
 @{
-    ViewData["Title"] = "D2R2";
+    ViewData["Title"] = "Home";
     var fullName = User.FindFirst(ExternalUserClaimTypes.FullName)?.Value;
     var firstName = string.IsNullOrEmpty(fullName) ? null : fullName.Split(' ')[0];
     var canCompareVersions = await NavigationAuthorizationService.CanViewProfileComparisonAsync(User);

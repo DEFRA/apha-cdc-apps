@@ -262,7 +262,7 @@ public class LandingExternalAuthSmokeTests : IClassFixture<CdcWebTestFactory>
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("<title>D2R2</title>", body);
+        Assert.Contains("<title>Home - D2R2</title>", body);
         Assert.True(body.IndexOf("Welcome", StringComparison.Ordinal) < body.IndexOf("Popular on D2R2", StringComparison.Ordinal));
         Assert.Contains("href=\"/SurveillanceProfiles/Search\">Search disease profiles</a>", body);
         Assert.Contains("href=\"/ViewSpeciesData\">View species data</a>", body);

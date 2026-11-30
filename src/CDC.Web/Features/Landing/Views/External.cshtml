@@ -3,7 +3,7 @@
 @using Microsoft.Extensions.Options
 @inject IOptions<CidmOptions> CidmOptionsAccessor
 @{
-    ViewData["Title"] = "D2R2";
+    ViewData["Title"] = "Home";
     var fullName = User.FindFirst(ExternalUserClaimTypes.FullName)?.Value;
     var showInternalProfileEditorBanner =
         User.HasClaim(ExternalUserClaimTypes.AuthenticationProvider, CidmAuthenticationDefaults.AuthenticationScheme)
