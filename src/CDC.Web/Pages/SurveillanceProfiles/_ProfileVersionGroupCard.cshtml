@@ -14,7 +14,7 @@
         @if (Model.CurrentVersion is not null)
         {
             <p class="govuk-body govuk-!-margin-bottom-1">
-                <strong>@Model.CurrentVersionLabel: @($"{Model.CurrentVersion.VersionNumber}.{Model.CurrentVersion.VersionMinor}")</strong>
+                <strong id="current-version-@Model.SectionId">@Model.CurrentVersionLabel: @($"{Model.CurrentVersion.VersionNumber}.{Model.CurrentVersion.VersionMinor}")</strong>
                 <span class="govuk-!-margin-left-2">@Model.CurrentVersion.CreatedAtUtc.ToString("dd/MM/yyyy")</span> -
                 @* As the legacy ShowPublic did, says when the version has been allowed public access. *@
                 @if (Model.CurrentVersion.IsPublic)
@@ -27,7 +27,7 @@
         <p class="govuk-body govuk-!-margin-bottom-1">
             @if (Model.ShowViewReportsLink && Model.CurrentVersion is not null)
             {
-                <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileReports" asp-route-profileVersionId="@Model.CurrentVersion.VersionId">View reports</a>
+                <a class="govuk-link" id="view-reports-current-@Model.SectionId" aria-labelledby="view-reports-current-@Model.SectionId a11y-for profile-title-@Model.ProfileId current-version-@Model.SectionId" asp-page="/SurveillanceProfiles/ProfileReports" asp-route-profileVersionId="@Model.CurrentVersion.VersionId">View reports</a>
                 <span aria-hidden="true"> | </span>
             }
             @if (Model.CanClone)
@@ -83,14 +83,14 @@
                         {
                             <div class="app-profile-card__version-row">
                                 <p class="govuk-body govuk-!-margin-bottom-0 app-profile-card__version-detail">
-                                    <span class="app-profile-card__version-number">Version @($"{row.Version.VersionNumber}.{row.Version.VersionMinor}")</span>
+                                    <span class="app-profile-card__version-number" id="version-@Model.SectionId-@row.Version.VersionId">Version @($"{row.Version.VersionNumber}.{row.Version.VersionMinor}")</span>
                                     <span class="app-profile-card__version-status">@row.Status</span>
                                     <span class="app-profile-card__version-dates">@row.Version.CreatedAtUtc.ToString("dd/MM/yyyy") - @row.Version.EffectiveToUtc?.ToString("dd/MM/yyyy")@(row.Version.IsPublic ? " (Public)" : null)</span>
                                 </p>
                                 <p class="govuk-body govuk-!-margin-bottom-0 app-profile-card__version-actions">
                                     @if (row.ShowViewReportsLink)
                                     {
-                                        <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileReports" asp-route-profileVersionId="@row.Version.VersionId">View reports</a>
+                                        <a class="govuk-link" id="view-reports-@Model.SectionId-@row.Version.VersionId" aria-labelledby="view-reports-@Model.SectionId-@row.Version.VersionId a11y-for profile-title-@Model.ProfileId version-@Model.SectionId-@row.Version.VersionId" asp-page="/SurveillanceProfiles/ProfileReports" asp-route-profileVersionId="@row.Version.VersionId">View reports</a>
                                         <span aria-hidden="true"> | </span>
                                     }
                                     @if (Model.CanClone)
