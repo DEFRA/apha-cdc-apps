@@ -33,6 +33,10 @@ public class GlobalUsersModelTests
 
         public SaveGlobalUserRequest? AddedRequest { get; private set; }
 
+        public string? LookedUpUserName { get; private set; }
+
+        public string? LookedUpEmailAddress { get; private set; }
+
         public (Guid Id, SaveGlobalUserRequest Request)? Updated { get; private set; }
 
         public Guid? DeletedId { get; private set; }
@@ -58,8 +62,13 @@ public class GlobalUsersModelTests
         public Task<IReadOnlyList<GlobalUserDto>> GetRoleHoldersAsync(CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public Task<GlobalUserLookupResult> LookupAsync(string userName, CancellationToken cancellationToken = default) =>
-            ThrowOnActions ? Task.FromException<GlobalUserLookupResult>(new HttpRequestException("boom")) : Task.FromResult(Lookup);
+        public Task<GlobalUserLookupResult> LookupAsync(string userName, string? emailAddress = null, CancellationToken cancellationToken = default)
+        {
+            LookedUpUserName = userName;
+            LookedUpEmailAddress = emailAddress;
+
+            return ThrowOnActions ? Task.FromException<GlobalUserLookupResult>(new HttpRequestException("boom")) : Task.FromResult(Lookup);
+        }
 
         public Task<GlobalUserActionResult> AddAsync(SaveGlobalUserRequest request, CancellationToken cancellationToken = default)
         {
@@ -295,6 +304,113 @@ public class GlobalUsersModelTests
     };
 
     [Fact]
+    public async Task OnPostLookupUser_SendsTheDirectoryEmailAddressToTheApi()
+    {
+        var api = NewUserApi();
+        var model = CreatePageModel(api, graph: new FakeGraphClient { User = new GraphUser("id-1", "newuser", "  new.user@example.test ", "New", "User") });
+        model.UserName = @"DEFRA\newuser";
+
+        await model.OnPostLookupUserAsync(CancellationToken.None);
+
+        Assert.Equal(@"DEFRA\newuser", api.LookedUpUserName);
+        Assert.Equal("new.user@example.test", api.LookedUpEmailAddress);
+    }
+
+    [Fact]
+    public async Task OnPostLookupUser_OpensTheUserRecordThatHoldsTheEmailAddress_AsAnExistingUser()
+    {
+        var holderId = Guid.NewGuid();
+        byte[] rowVersion = [9, 9, 9, 9, 9, 9, 9, 9];
+        var api = new FakeGlobalUsersApiService
+        {
+            Lookup = new GlobalUserLookupResult
+            {
+                Outcome = GlobalUserLookupOutcome.ExistingUser,
+                Id = holderId,
+                UserName = @"DEFRA\newuser",
+                FullName = "Jo Smith",
+                Organisation = "APHA",
+                Role = GlobalUserRole.PolicyProfileUser,
+                SubscribedToReviewEmails = true,
+                LastUpdated = rowVersion
+            }
+        };
+        var model = CreatePageModel(api);
+        model.UserName = @"DEFRA\newuser";
+
+        await model.OnPostLookupUserAsync(CancellationToken.None);
+
+        Assert.True(model.ShowForm);
+        Assert.True(model.IsExistingUser);
+        Assert.Equal("Edit profile editor", model.PanelHeading);
+        Assert.Equal(holderId, model.UserId);
+        Assert.Equal(@"DEFRA\newuser", model.UserName);
+        Assert.Equal("Jo Smith", model.FullName);
+        Assert.Equal("APHA", model.Organisation);
+        Assert.Equal(GlobalUserRole.PolicyProfileUser, model.Role);
+        Assert.True(model.SubscribedToReviewEmails);
+        Assert.Equal(rowVersion, model.LastUpdated);
+    }
+
+    [Fact]
+    public async Task OnPostLookupUser_LooksTheUsernameUpWithoutAnEmailAddress_WhenTheDirectoryLookupFails()
+    {
+        var api = NewUserApi();
+        var model = CreatePageModel(api, graph: new FakeGraphClient { Throw = true });
+        model.UserName = @"DEFRA\newuser";
+
+        await model.OnPostLookupUserAsync(CancellationToken.None);
+
+        Assert.Equal(@"DEFRA\newuser", api.LookedUpUserName);
+        Assert.Null(api.LookedUpEmailAddress);
+        Assert.True(model.ShowForm);
+    }
+
+    [Fact]
+    public async Task OnPostLookupUser_StillOpensAnExistingUser_WhenTheDirectoryHoldsNoMatch()
+    {
+        var api = new FakeGlobalUsersApiService
+        {
+            Lookup = new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.ExistingUser, Id = Guid.NewGuid(), UserName = @"DEFRA\jsmith" }
+        };
+        var model = CreatePageModel(api, graph: new FakeGraphClient { User = null });
+        model.UserName = @"DEFRA\jsmith";
+
+        await model.OnPostLookupUserAsync(CancellationToken.None);
+
+        Assert.True(model.ShowForm);
+        Assert.Empty(model.FieldErrors);
+        Assert.Null(api.LookedUpEmailAddress);
+    }
+
+    [Fact]
+    public async Task OnPostLookupUser_SendsNoEmailAddress_WhenTheDirectoryHoldsNone()
+    {
+        var api = NewUserApi();
+        var model = CreatePageModel(api, graph: new FakeGraphClient { User = new GraphUser("id-1", "newuser", null, "New", "User") });
+        model.UserName = @"DEFRA\newuser";
+
+        await model.OnPostLookupUserAsync(CancellationToken.None);
+
+        Assert.Null(api.LookedUpEmailAddress);
+        Assert.Equal("New User", model.FullName);
+    }
+
+    [Fact]
+    public async Task OnPostLookupUser_QueriesNeitherTheDirectoryNorTheApi_WhenTheUsernameIsBlank()
+    {
+        var api = NewUserApi();
+        var graph = new FakeGraphClient();
+        var model = CreatePageModel(api, graph: graph);
+        model.UserName = "  ";
+
+        await model.OnPostLookupUserAsync(CancellationToken.None);
+
+        Assert.Null(graph.RequestedSamAccountName);
+        Assert.Null(api.LookedUpUserName);
+    }
+
+    [Fact]
     public async Task OnGet_SetsLoadError_WhenApiFails()
     {
         var model = CreatePageModel(new FakeGlobalUsersApiService { Throw = true });
@@ -426,6 +542,7 @@ public class GlobalUsersModelTests
         var api = new FakeGlobalUsersApiService();
         var model = CreatePageModel(api);
         model.UserId = Guid.NewGuid();
+        model.UserName = @"DEFRA\jsmith";
         model.FullName = "Jo Smith";
         model.Organisation = "APHA";
         model.Role = GlobalUserRole.ProfileEditor;
@@ -457,65 +574,114 @@ public class GlobalUsersModelTests
         Assert.Equal(objectId, api.AddedRequest.SsoUserIdInt);
     }
 
-    [Theory]
-    [InlineData(null, "not-a-guid")]
-    [InlineData("  ", "not-a-guid")]
-    public async Task Save_Add_LeavesOutDirectoryDetailsTheDirectoryDoesNotHold(string? mail, string id)
+    private const string NoEmailMessage = "The directory holds no email address for this user, so your changes were not saved.";
+    private const string NoObjectIdMessage = "The directory returned no usable object id for this user, so your changes were not saved.";
+    private const string NotFoundInDirectoryMessage = "This user was not found in the directory, so your changes were not saved.";
+    private const string DirectoryUnavailableMessage = "We could not read this user's details from the directory, so your changes were not saved. Try again later.";
+    private const string ValidObjectId = "7f0e1a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+
+    private static GlobalUsersModel CreateFilledForm(FakeGlobalUsersApiService api, IGraphClient graph, bool isNewUser)
     {
-        var api = new FakeGlobalUsersApiService();
-        var model = CreatePageModel(api, graph: new FakeGraphClient { User = new GraphUser(id, "jsmith", mail, "Jo", "Smith") });
-        model.IsNewUser = true;
+        var model = CreatePageModel(api, graph: graph);
+        model.IsNewUser = isNewUser;
         model.UserId = Guid.NewGuid();
         model.UserName = @"DEFRA\jsmith";
         model.FullName = "Jo Smith";
         model.Organisation = "APHA";
         model.Role = GlobalUserRole.ProfileEditor;
 
-        var result = await model.OnPostSaveAsync(CancellationToken.None);
-
-        Assert.IsType<RedirectToPageResult>(result);
-        Assert.Null(api.AddedRequest!.EmailAddress);
-        Assert.Null(api.AddedRequest.SsoUserIdInt);
+        return model;
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Save_Add_StillSavesTheUser_WhenTheDirectoryHasNoMatchOrIsUnavailable(bool graphThrows)
+    [InlineData(null, ValidObjectId, NoEmailMessage)]
+    [InlineData("  ", ValidObjectId, NoEmailMessage)]
+    [InlineData("jo.smith@example.test", "not-a-guid", NoObjectIdMessage)]
+    [InlineData("jo.smith@example.test", "00000000-0000-0000-0000-000000000000", NoObjectIdMessage)]
+    public async Task Save_IsRefused_WhenTheDirectoryHoldsNoUsableEmailOrObjectId(string? mail, string id, string expectedMessage)
     {
         var api = new FakeGlobalUsersApiService();
-        var model = CreatePageModel(api, graph: new FakeGraphClient { User = null, Throw = graphThrows });
-        model.IsNewUser = true;
-        model.UserId = Guid.NewGuid();
-        model.UserName = @"DEFRA\jsmith";
-        model.FullName = "Jo Smith";
-        model.Organisation = "APHA";
-        model.Role = GlobalUserRole.ProfileEditor;
+        var graph = new FakeGraphClient { User = new GraphUser(id, "jsmith", mail, "Jo", "Smith") };
+        var model = CreateFilledForm(api, graph, isNewUser: true);
 
         var result = await model.OnPostSaveAsync(CancellationToken.None);
 
-        Assert.IsType<RedirectToPageResult>(result);
-        Assert.Null(api.AddedRequest!.EmailAddress);
-        Assert.Null(api.AddedRequest.SsoUserIdInt);
+        Assert.IsType<PageResult>(result);
+        Assert.Null(api.AddedRequest);
+        Assert.Equal(expectedMessage, Assert.Single(model.GeneralErrors));
+        Assert.True(model.ShowForm);
     }
 
-    [Fact]
-    public async Task Save_Edit_DoesNotQueryTheDirectory_OrSendDirectoryDetails()
+    [Theory]
+    [InlineData(false, true, NotFoundInDirectoryMessage)]
+    [InlineData(true, true, DirectoryUnavailableMessage)]
+    [InlineData(false, false, NotFoundInDirectoryMessage)]
+    [InlineData(true, false, DirectoryUnavailableMessage)]
+    public async Task Save_IsRefused_WhenTheDirectoryHasNoMatchOrIsUnavailable(bool graphThrows, bool isNewUser, string expectedMessage)
+    {
+        var api = new FakeGlobalUsersApiService();
+        var model = CreateFilledForm(api, new FakeGraphClient { User = null, Throw = graphThrows }, isNewUser);
+
+        var result = await model.OnPostSaveAsync(CancellationToken.None);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Null(api.AddedRequest);
+        Assert.Null(api.Updated);
+        Assert.Equal(expectedMessage, Assert.Single(model.GeneralErrors));
+        Assert.True(model.ShowForm);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData(@"DEFRA\")]
+    public async Task Save_IsRefused_WithoutQueryingTheDirectory_WhenTheUsernameIsBlank(string? userName)
     {
         var api = new FakeGlobalUsersApiService();
         var graph = new FakeGraphClient();
-        var model = CreatePageModel(api, graph: graph);
-        model.UserId = Guid.NewGuid();
-        model.UserName = @"DEFRA\jsmith";
-        model.FullName = "Jo Smith";
-        model.Organisation = "APHA";
-        model.Role = GlobalUserRole.ProfileEditor;
+        var model = CreateFilledForm(api, graph, isNewUser: false);
+        model.UserName = userName!;
 
-        await model.OnPostSaveAsync(CancellationToken.None);
+        var result = await model.OnPostSaveAsync(CancellationToken.None);
 
+        Assert.IsType<PageResult>(result);
         Assert.Null(graph.RequestedSamAccountName);
-        Assert.Null(api.Updated!.Value.Request.EmailAddress);
-        Assert.Null(api.Updated.Value.Request.SsoUserIdInt);
+        Assert.Null(api.Updated);
+        Assert.Equal(NotFoundInDirectoryMessage, Assert.Single(model.GeneralErrors));
+    }
+
+    [Fact]
+    public async Task Save_Edit_SendsTheDirectoryEmailAndObjectId_ReadFromGraphAtSaveTime()
+    {
+        var objectId = Guid.NewGuid();
+        var api = new FakeGlobalUsersApiService();
+        var graph = new FakeGraphClient { User = new GraphUser(objectId.ToString(), "jsmith", " jo.smith@example.test ", "Jo", "Smith") };
+        var model = CreateFilledForm(api, graph, isNewUser: false);
+
+        var result = await model.OnPostSaveAsync(CancellationToken.None);
+
+        Assert.IsType<RedirectToPageResult>(result);
+        Assert.Equal("jsmith", graph.RequestedSamAccountName);
+        Assert.Equal("jo.smith@example.test", api.Updated!.Value.Request.EmailAddress);
+        Assert.Equal(objectId, api.Updated.Value.Request.SsoUserIdInt);
+    }
+
+    [Fact]
+    public async Task Save_ShowsTheApiMessage_WhenTheEmailOrDirectoryAccountBelongsToAnotherUser()
+    {
+        const string message = "The directory account is already linked to another user.";
+        var api = new FakeGlobalUsersApiService
+        {
+            ActionResult = new GlobalUserActionResult { Outcome = GlobalUserActionOutcome.ValidationFailed, ErrorMessage = message }
+        };
+        var model = CreateFilledForm(api, new FakeGraphClient(), isNewUser: false);
+
+        var result = await model.OnPostSaveAsync(CancellationToken.None);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal(message, Assert.Single(model.GeneralErrors));
+        Assert.Null(model.SuccessMessage);
     }
 
     [Fact]
@@ -524,6 +690,7 @@ public class GlobalUsersModelTests
         var api = new FakeGlobalUsersApiService();
         var model = CreatePageModel(api);
         model.UserId = Guid.NewGuid();
+        model.UserName = @"DEFRA\jsmith";
         model.FullName = "Jo Smith";
         model.Organisation = "APHA";
         model.Role = GlobalUserRole.PolicyProfileUser;
@@ -575,6 +742,7 @@ public class GlobalUsersModelTests
         };
         var model = CreatePageModel(api);
         model.UserId = Guid.NewGuid();
+        model.UserName = @"DEFRA\jsmith";
         model.FullName = "Jo";
         model.Organisation = "APHA";
         model.Role = GlobalUserRole.ProfileEditor;
@@ -656,6 +824,7 @@ public class GlobalUsersModelTests
     {
         var model = CreatePageModel(new FakeGlobalUsersApiService { ThrowOnActions = true });
         model.UserId = Guid.NewGuid();
+        model.UserName = @"DEFRA\jsmith";
         model.FullName = "Jo";
         model.Organisation = "APHA";
         model.Role = GlobalUserRole.ProfileEditor;

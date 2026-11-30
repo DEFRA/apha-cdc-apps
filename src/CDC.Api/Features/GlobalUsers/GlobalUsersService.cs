@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using CDC.Api.Domain.Common;
 using CDC.Api.Domain.Entities;
@@ -25,6 +26,22 @@ public sealed partial class GlobalUsersService(
     private const int NameMaxLength = 100;
     private const int EmailAddressMaxLength = 50;
     private const int RowVersionLength = 8;
+    private const string SsoUserMessage = "SSO users cannot be given global access rights.";
+    private const string CannotBeGlobalUserMessage = "This user cannot be made a global user.";
+    private const string UserNameMismatchMessage = "The username does not match the user being saved.";
+    private const string EmailHeldByAnotherUserMessage = "The email address from the directory is already recorded for another user.";
+    private const string EmailHeldByManyUsersMessage = "More than one user record holds the email address from the directory, so it is not clear which one to update.";
+
+    /// <summary>The user record a save updates (<see langword="null"/> when a new one is created), or why the save is refused.</summary>
+    /// <param name="User">The record to update, or <see langword="null"/> to create a new one.</param>
+    /// <param name="MatchedByEmail">Whether the record was found because it holds the directory email address.</param>
+    /// <param name="Refusal">Why the save is refused, or <see langword="null"/> when it can go ahead.</param>
+    private readonly record struct SaveTarget(GlobalUser? User, bool MatchedByEmail, string? Refusal)
+    {
+        public static SaveTarget Update(GlobalUser? user, bool matchedByEmail = false) => new(user, matchedByEmail, null);
+
+        public static SaveTarget Refused(string reason) => new(null, false, reason);
+    }
 
     /// <summary>Matches a legacy-style domain-qualified username (e.g. <c>DOMAIN\username</c>).</summary>
     [GeneratedRegex(@"^\w+([-.]\w+)*\\[\w-]+([\. ][\w-]+)*")]
@@ -64,11 +81,11 @@ public sealed partial class GlobalUsersService(
     }
 
     /// <inheritdoc />
-    public async Task<GlobalUserLookupResult> LookupAsync(string userName, CancellationToken cancellationToken)
+    public async Task<GlobalUserLookupResult> LookupAsync(string userName, string? emailAddress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(userName);
 
-        var result = await ClassifyAsync(userName, cancellationToken);
+        var result = await ClassifyAsync(userName, emailAddress, cancellationToken);
         logger.LookupCompleted(result.Outcome);
 
         return result;
@@ -86,59 +103,23 @@ public sealed partial class GlobalUsersService(
             return Result.NotFound<Unit>($"Global user '{command.Id}' was not found.");
         }
 
-        if (existing is { IsSsoUser: true })
+        var target = await ResolveTargetAsync(command, existing, cancellationToken);
+        var refusal = target.Refusal ?? CheckTarget(command, target);
+
+        if (refusal is not null)
         {
-            return Result.ValidationFailed<Unit>("SSO users cannot be given global access rights.");
+            return Result.ValidationFailed<Unit>(refusal);
         }
 
-        // An existing user's username is never changed from here, except that adding one keeps the letter case the administrator typed.
-        var typedUserName = command.UserName?.Trim() ?? string.Empty;
-        var userName = existing is null || (command.IsNew && string.Equals(typedUserName, existing.UserName, StringComparison.OrdinalIgnoreCase))
-            ? typedUserName
-            : existing.UserName;
-        var validationError = Validate(command, userName, checkUserName: existing is null);
+        var userName = ChooseUserName(command, target.User);
+        var validationError = Validate(command, userName, checkUserName: target.User is null);
 
         if (validationError is not null)
         {
             return Result.ValidationFailed<Unit>(validationError);
         }
 
-        logger.SavingGlobalUser(command.Id);
-
-        try
-        {
-            await repository.SaveGlobalUserAsync(
-                new GlobalUser
-                {
-                    Id = command.Id,
-                    UserName = userName,
-                    FullName = command.FullName.Trim(),
-                    Organisation = command.Organisation.Trim(),
-                    SubscribedToReviewEmails = command.SubscribedToReviewEmails,
-                    Role = command.Role,
-                    LastUpdated = command.LastUpdated is { Length: RowVersionLength } ? command.LastUpdated : new byte[RowVersionLength],
-                    EmailAddress = existing is null ? NormaliseDirectoryEmail(command.EmailAddress) : null,
-                    SsoUserIdInt = existing is null && command.SsoUserIdInt is { } objectId && objectId != Guid.Empty ? objectId : null,
-                    IsInternal = command.IsNew
-                },
-                cancellationToken);
-
-            logger.SavedGlobalUser(command.Id);
-
-            return Result.Success(Unit.Value);
-        }
-        catch (ConcurrencyException exception)
-        {
-            logger.GlobalUserConcurrencyConflict(command.Id);
-
-            return Result.Conflict<Unit>(exception.Message);
-        }
-        catch (DuplicateUsernameException exception)
-        {
-            logger.GlobalUserDuplicateUsername(command.Id);
-
-            return Result.ValidationFailed<Unit>(exception.Message);
-        }
+        return await SaveUserAsync(ToSaveModel(command, userName, target.User), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -164,36 +145,160 @@ public sealed partial class GlobalUsersService(
         }
     }
 
-    private async Task<GlobalUserLookupResult> ClassifyAsync(string userName, CancellationToken cancellationToken)
+    // The directory email address identifies the person: the one user record holding it is the one to update, so an add never creates
+    // a second record for someone who already has one. An edit keeps the record it was opened for.
+    private async Task<SaveTarget> ResolveTargetAsync(SaveGlobalUserCommand command, GlobalUser? existing, CancellationToken cancellationToken)
     {
-        var match = await repository.FindUserByUsernameAsync(userName, cancellationToken);
+        var holders = await FindEmailHoldersAsync(command.EmailAddress, cancellationToken);
 
-        if (match is not null)
+        if (holders.Count == 0)
         {
-            if (match.IsUserManagementSystem)
-            {
-                return new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.Blocked };
-            }
+            return SaveTarget.Update(existing);
+        }
 
-            var user = await repository.GetUserAsync(match.Id, cancellationToken);
+        if (holders.Count > 1)
+        {
+            logger.GlobalUserEmailHeldByManyUsers(command.Id, holders.Count);
 
-            if (user is not null)
-            {
-                return user.IsSsoUser
-                    ? new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.SsoUser }
-                    : new GlobalUserLookupResult
-                    {
-                        Outcome = GlobalUserLookupOutcome.ExistingUser,
-                        Id = user.Id,
-                        // The database matches usernames regardless of case; show what was typed.
-                        UserName = userName,
-                        FullName = user.FullName,
-                        Organisation = user.Organisation,
-                        Role = user.Role,
-                        SubscribedToReviewEmails = user.SubscribedToReviewEmails,
-                        LastUpdated = user.LastUpdated
-                    };
-            }
+            return SaveTarget.Refused(EmailHeldByManyUsersMessage);
+        }
+
+        var holder = holders[0];
+
+        if (existing is not null && existing.Id == holder.Id)
+        {
+            return SaveTarget.Update(existing, matchedByEmail: true);
+        }
+
+        if (!command.IsNew)
+        {
+            logger.GlobalUserDirectoryDetailsInUse(command.Id);
+
+            return SaveTarget.Refused(EmailHeldByAnotherUserMessage);
+        }
+
+        if (await IsUserManagementSystemAsync(holder.UserName, cancellationToken))
+        {
+            return SaveTarget.Refused(CannotBeGlobalUserMessage);
+        }
+
+        logger.GlobalUserMatchedByEmail(command.Id, holder.Id);
+
+        return SaveTarget.Update(holder, matchedByEmail: true);
+    }
+
+    // The directory details were read for the typed username, so they are only saved against the user record that username names or
+    // the one that holds the directory email address.
+    private static string? CheckTarget(SaveGlobalUserCommand command, SaveTarget target)
+    {
+        if (target.User is not { } user)
+        {
+            return null;
+        }
+
+        if (user.IsSsoUser)
+        {
+            return SsoUserMessage;
+        }
+
+        var typedUserName = TypedUserName(command);
+        var namesTheUser = typedUserName.Length == 0 || string.Equals(typedUserName, user.UserName.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        return target.MatchedByEmail || namesTheUser ? null : UserNameMismatchMessage;
+    }
+
+    // An existing user's username is never changed from here, except that adding one keeps the letter case the administrator typed.
+    private static string ChooseUserName(SaveGlobalUserCommand command, GlobalUser? target)
+    {
+        var typedUserName = TypedUserName(command);
+
+        return target is null || (command.IsNew && string.Equals(typedUserName, target.UserName, StringComparison.OrdinalIgnoreCase))
+            ? typedUserName
+            : target.UserName;
+    }
+
+    private static string TypedUserName(SaveGlobalUserCommand command) => command.UserName?.Trim() ?? string.Empty;
+
+    private static GlobalUser ToSaveModel(SaveGlobalUserCommand command, string userName, GlobalUser? target) => new()
+    {
+        Id = target?.Id ?? command.Id,
+        UserName = userName,
+        FullName = command.FullName.Trim(),
+        Organisation = command.Organisation.Trim(),
+        SubscribedToReviewEmails = command.SubscribedToReviewEmails,
+        Role = command.Role,
+        LastUpdated = ChooseRowVersion(command, target),
+        EmailAddress = command.EmailAddress?.Trim(),
+        SsoUserIdInt = command.SsoUserIdInt,
+        IsInternal = true
+    };
+
+    // A record picked by its email address was never shown to the caller, so the row version read a moment ago is used, not the one posted.
+    private static byte[] ChooseRowVersion(SaveGlobalUserCommand command, GlobalUser? target)
+    {
+        if (target is not null && target.Id != command.Id)
+        {
+            return target.LastUpdated;
+        }
+
+        return command.LastUpdated is { Length: RowVersionLength } ? command.LastUpdated : new byte[RowVersionLength];
+    }
+
+    private async Task<Result<Unit>> SaveUserAsync(GlobalUser user, CancellationToken cancellationToken)
+    {
+        logger.SavingGlobalUser(user.Id);
+
+        try
+        {
+            await repository.SaveGlobalUserAsync(user, cancellationToken);
+
+            logger.SavedGlobalUser(user.Id);
+
+            return Result.Success(Unit.Value);
+        }
+        catch (ConcurrencyException exception)
+        {
+            logger.GlobalUserConcurrencyConflict(user.Id);
+
+            return Result.Conflict<Unit>(exception.Message);
+        }
+        catch (DuplicateUsernameException exception)
+        {
+            logger.GlobalUserDuplicateUsername(user.Id);
+
+            return Result.ValidationFailed<Unit>(exception.Message);
+        }
+        catch (DirectoryDetailsInUseException exception)
+        {
+            logger.GlobalUserDirectoryDetailsInUse(user.Id);
+
+            return Result.ValidationFailed<Unit>(exception.Message);
+        }
+    }
+
+    // An address that cannot be stored is reported by Validate, so it is not searched for.
+    private async Task<IReadOnlyList<GlobalUser>> FindEmailHoldersAsync(string? emailAddress, CancellationToken cancellationToken)
+    {
+        var email = emailAddress?.Trim();
+
+        return IsStorableEmail(email) ? await repository.FindUsersByEmailAddressAsync(email, cancellationToken) : [];
+    }
+
+    private async Task<bool> IsUserManagementSystemAsync(string userName, CancellationToken cancellationToken) =>
+        (await repository.FindUserByUsernameAsync(userName, cancellationToken))?.IsUserManagementSystem == true;
+
+    private async Task<GlobalUserLookupResult> ClassifyAsync(string userName, string? emailAddress, CancellationToken cancellationToken)
+    {
+        // The directory email address identifies the person: a user record that holds it is the one to update, whatever its username.
+        var holders = await FindEmailHoldersAsync(emailAddress, cancellationToken);
+
+        var known = holders.Count == 1
+            ? await ClassifyHolderAsync(holders[0], userName, cancellationToken)
+            : await ClassifyByUserNameAsync(userName, cancellationToken);
+
+        if (known is not null)
+        {
+            return known;
         }
 
         if (!UsernameFormatRegex().IsMatch(userName))
@@ -212,6 +317,46 @@ public sealed partial class GlobalUsersService(
             LastUpdated = new byte[RowVersionLength]
         };
     }
+
+    private async Task<GlobalUserLookupResult?> ClassifyHolderAsync(GlobalUser holder, string userName, CancellationToken cancellationToken) =>
+        await IsUserManagementSystemAsync(holder.UserName, cancellationToken)
+            ? new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.Blocked }
+            : ToExistingUserResult(holder, userName);
+
+    private async Task<GlobalUserLookupResult?> ClassifyByUserNameAsync(string userName, CancellationToken cancellationToken)
+    {
+        var match = await repository.FindUserByUsernameAsync(userName, cancellationToken);
+
+        if (match is null)
+        {
+            return null;
+        }
+
+        if (match.IsUserManagementSystem)
+        {
+            return new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.Blocked };
+        }
+
+        var user = await repository.GetUserAsync(match.Id, cancellationToken);
+
+        return user is null ? null : ToExistingUserResult(user, userName);
+    }
+
+    private static GlobalUserLookupResult ToExistingUserResult(GlobalUser user, string userName) =>
+        user.IsSsoUser
+            ? new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.SsoUser }
+            : new GlobalUserLookupResult
+            {
+                Outcome = GlobalUserLookupOutcome.ExistingUser,
+                Id = user.Id,
+                // The database matches usernames regardless of case; show what was typed.
+                UserName = userName,
+                FullName = user.FullName,
+                Organisation = user.Organisation,
+                Role = user.Role,
+                SubscribedToReviewEmails = user.SubscribedToReviewEmails,
+                LastUpdated = user.LastUpdated
+            };
 
     /// <summary>Returns the first validation failure message, or <see langword="null"/> when the change is valid.</summary>
     private static string? Validate(SaveGlobalUserCommand command, string userName, bool checkUserName)
@@ -247,17 +392,31 @@ public sealed partial class GlobalUsersService(
             return $"Organisation must be {NameMaxLength} characters or fewer.";
         }
 
-        return null;
+        return ValidateDirectoryDetails(command.EmailAddress, command.SsoUserIdInt);
     }
 
-    // A directory address that cannot be stored is left out rather than failing the save: the address is a convenience, and the
-    // user's first sign-in records it anyway. [User].EmailAddress is varchar(50).
-    private static string? NormaliseDirectoryEmail(string? emailAddress)
+    // Both are read from the directory by CDC.Web and recorded on every save. [User].EmailAddress is varchar(50).
+    private static string? ValidateDirectoryDetails(string? emailAddress, Guid? ssoUserIdInt)
     {
-        var trimmed = emailAddress?.Trim();
+        var email = emailAddress?.Trim();
 
-        return trimmed is { Length: > 0 and <= EmailAddressMaxLength } && trimmed.Contains('@', StringComparison.Ordinal) ? trimmed : null;
+        if (string.IsNullOrEmpty(email))
+        {
+            return "The user's email address is required. It is read from the directory.";
+        }
+
+        if (!IsStorableEmail(email))
+        {
+            return $"The user's email address must contain an @ and be {EmailAddressMaxLength} characters or fewer.";
+        }
+
+        return ssoUserIdInt is { } objectId && objectId != Guid.Empty
+            ? null
+            : "The user's directory object id is required. It is read from the directory.";
     }
+
+    private static bool IsStorableEmail([NotNullWhen(true)] string? email) =>
+        !string.IsNullOrEmpty(email) && email.Length <= EmailAddressMaxLength && email.Contains('@', StringComparison.Ordinal);
 
     private static IEnumerable<GlobalUser> Sort(IEnumerable<GlobalUser> users, GlobalUserSortColumn column, bool descending)
     {

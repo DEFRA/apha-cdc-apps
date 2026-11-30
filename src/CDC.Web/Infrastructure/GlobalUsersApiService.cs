@@ -44,11 +44,16 @@ public sealed class GlobalUsersApiService(HttpClient httpClient) : IGlobalUsersA
         await httpClient.GetFromJsonAsync<List<GlobalUserDto>>($"{BaseRoute}/role-holders", cancellationToken) ?? [];
 
     /// <inheritdoc />
-    public async Task<GlobalUserLookupResult> LookupAsync(string userName, CancellationToken cancellationToken = default)
+    public async Task<GlobalUserLookupResult> LookupAsync(string userName, string? emailAddress = null, CancellationToken cancellationToken = default)
     {
-        var url = QueryHelpers.AddQueryString($"{BaseRoute}/lookup", "userName", userName);
+        var query = new Dictionary<string, string?> { ["userName"] = userName };
 
-        var result = await httpClient.GetFromJsonAsync<GlobalUserLookupResult>(url, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(emailAddress))
+        {
+            query["emailAddress"] = emailAddress;
+        }
+
+        var result = await httpClient.GetFromJsonAsync<GlobalUserLookupResult>(QueryHelpers.AddQueryString($"{BaseRoute}/lookup", query), cancellationToken);
 
         return result ?? new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.InvalidFormat };
     }

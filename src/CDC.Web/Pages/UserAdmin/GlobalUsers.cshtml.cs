@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using CDC.Common.Contracts;
+using CDC.Graph;
 using CDC.Web.Authorization.Constants;
 using CDC.Web.Features.Account;
 using CDC.Web.Infrastructure;
@@ -23,6 +24,10 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
     private const string PageRoute = "/UserAdmin/GlobalUsers";
     private const int NameMaxLength = 100;
     private const string UserNameField = "UserName";
+    private const string DirectoryUnavailableMessage = "We could not read this user's details from the directory, so your changes were not saved. Try again later.";
+    private const string DirectoryUserNotFoundMessage = "This user was not found in the directory, so your changes were not saved.";
+    private const string DirectoryEmailMissingMessage = "The directory holds no email address for this user, so your changes were not saved.";
+    private const string DirectoryObjectIdMissingMessage = "The directory returned no usable object id for this user, so your changes were not saved.";
     private const string Ascending = "Ascending";
     private const string Descending = "Descending";
 
@@ -34,14 +39,20 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
         LoggerMessage.Define<Guid>(LogLevel.Error, new EventId(3, nameof(LogFailedToSaveUserMessage)), "Failed to save global user '{UserId}'");
     private static readonly Action<ILogger, Guid, Exception?> LogFailedToDeleteUserMessage =
         LoggerMessage.Define<Guid>(LogLevel.Error, new EventId(4, nameof(LogFailedToDeleteUserMessage)), "Failed to delete global user '{UserId}'");
+    private static readonly Action<ILogger, Exception?> LogGraphLookupFailedMessage =
+        LoggerMessage.Define(LogLevel.Warning, new EventId(5, nameof(LogGraphLookupFailedMessage)), "Microsoft Graph lookup failed; the username was looked up without the directory email address and a new user's details were left blank");
+    private static readonly Action<ILogger, Exception?> LogGraphDetailsFailedMessage =
+        LoggerMessage.Define(LogLevel.Warning, new EventId(6, nameof(LogGraphDetailsFailedMessage)), "Microsoft Graph lookup failed; the user was not saved because the directory email address and object id are required");
 
     private readonly IGlobalUsersApiService globalUsersApiService;
+    private readonly IGraphClient graphClient;
     private readonly ILogger<GlobalUsersModel> logger;
 
-    public GlobalUsersModel(IGlobalUsersApiService globalUsersApiService, ILogger<GlobalUsersModel> logger)
+    public GlobalUsersModel(IGlobalUsersApiService globalUsersApiService, IGraphClient graphClient, ILogger<GlobalUsersModel> logger)
         : base("Global users")
     {
         this.globalUsersApiService = globalUsersApiService;
+        this.graphClient = graphClient;
         this.logger = logger;
     }
 
@@ -182,7 +193,10 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
         return Page();
     }
 
-    /// <summary>Looks the entered username up and, when it can hold a global role, opens the details form. Mirrors <c>btnLookup_Click</c>.</summary>
+    /// <summary>
+    /// Looks the entered username up and, when it can hold a global role, opens the details form. The user record that already holds the
+    /// email address the directory has for the username is the one opened, whatever its username. Mirrors <c>btnLookup_Click</c>.
+    /// </summary>
     public async Task<IActionResult> OnPostLookupUserAsync(CancellationToken cancellationToken)
     {
         AddUser = true;
@@ -197,17 +211,25 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
             return Page();
         }
 
+        // The directory is read first: the email address it holds decides which user record the lookup opens.
+        var directory = await FindDirectoryUserForLookupAsync(userName, cancellationToken);
+
         GlobalUserLookupResult result;
 
         try
         {
-            result = await globalUsersApiService.LookupAsync(userName, cancellationToken);
+            result = await globalUsersApiService.LookupAsync(userName, directory.User?.Mail?.Trim(), cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
             LogFailedToLookUpUserMessage(logger, exception);
             GeneralErrors = ["We could not look up this username. Try again later."];
             return Page();
+        }
+
+        if (result.Outcome == GlobalUserLookupOutcome.NewUser)
+        {
+            result = PrefillFromDirectory(result, directory);
         }
 
         switch (result.Outcome)
@@ -262,6 +284,17 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
             return Page();
         }
 
+        // The directory details are read again here, never taken from the form, so a tampered post cannot link a user to another
+        // person's directory account. A user is only saved once the directory has supplied both.
+        var directory = await ReadDirectoryDetailsAsync(UserName, cancellationToken);
+
+        if (directory.ErrorMessage is not null)
+        {
+            GeneralErrors = [directory.ErrorMessage];
+
+            return Page();
+        }
+
         var request = new SaveGlobalUserRequest
         {
             Id = UserId,
@@ -270,7 +303,9 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
             Organisation = Organisation.Trim(),
             Role = Role,
             SubscribedToReviewEmails = SubscribedToReviewEmails,
-            LastUpdated = LastUpdated
+            LastUpdated = LastUpdated,
+            EmailAddress = directory.EmailAddress,
+            SsoUserIdInt = directory.ObjectId
         };
 
         GlobalUserActionResult result;
@@ -410,6 +445,94 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
 
         return errors;
     }
+
+    /// <summary>
+    /// Reads the typed username from the directory for the lookup step. A failed read is logged and the username is looked up without the
+    /// directory's email address, so adding by hand still works.
+    /// </summary>
+    private async Task<DirectoryLookup> FindDirectoryUserForLookupAsync(string userName, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return new DirectoryLookup(await FindDirectoryUserAsync(userName, cancellationToken), Failed: false);
+        }
+        catch (GraphException exception)
+        {
+            LogGraphLookupFailedMessage(logger, exception);
+
+            return new DirectoryLookup(null, Failed: true);
+        }
+    }
+
+    /// <summary>Pre-fills a new user's name from the directory. A directory that holds nobody under the username is a not-found; a failed read leaves the name blank.</summary>
+    private static GlobalUserLookupResult PrefillFromDirectory(GlobalUserLookupResult result, DirectoryLookup directory)
+    {
+        if (directory.Failed)
+        {
+            return result;
+        }
+
+        if (directory.User is not { } directoryUser)
+        {
+            return new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.NotFound };
+        }
+
+        var name = directoryUser.DisplayName;
+
+        return result with { FullName = name.Length > NameMaxLength ? name[..NameMaxLength] : name };
+    }
+
+    /// <summary>
+    /// Reads the user's email address and object id from the directory. Both are required to save, so a failed lookup, no match or a
+    /// missing value comes back as the message to show and the user is never saved without them.
+    /// </summary>
+    private async Task<DirectoryDetails> ReadDirectoryDetailsAsync(string? userName, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var directoryUser = await FindDirectoryUserAsync(userName, cancellationToken);
+
+            if (directoryUser is null)
+            {
+                return DirectoryDetails.Refused(DirectoryUserNotFoundMessage);
+            }
+
+            var mail = directoryUser.Mail?.Trim();
+
+            if (string.IsNullOrEmpty(mail))
+            {
+                return DirectoryDetails.Refused(DirectoryEmailMissingMessage);
+            }
+
+            return Guid.TryParse(directoryUser.Id, out var objectId) && objectId != Guid.Empty
+                ? new DirectoryDetails(null, mail, objectId)
+                : DirectoryDetails.Refused(DirectoryObjectIdMissingMessage);
+        }
+        catch (GraphException exception)
+        {
+            LogGraphDetailsFailedMessage(logger, exception);
+
+            return DirectoryDetails.Refused(DirectoryUnavailableMessage);
+        }
+    }
+
+    // The directory matches on the logon name alone; the legacy DOMAIN\ prefix is not a Graph property. A blank name matches nothing.
+    private Task<GraphUser?> FindDirectoryUserAsync(string? userName, CancellationToken cancellationToken)
+    {
+        var name = userName?.Trim() ?? string.Empty;
+        var logonName = name[(name.IndexOf('\\', StringComparison.Ordinal) + 1)..].Trim();
+
+        return logonName.Length == 0
+            ? Task.FromResult<GraphUser?>(null)
+            : graphClient.FindUserBySamAccountNameAsync(logonName, cancellationToken);
+    }
+
+    private readonly record struct DirectoryDetails(string? ErrorMessage, string? EmailAddress, Guid? ObjectId)
+    {
+        public static DirectoryDetails Refused(string message) => new(message, null, null);
+    }
+
+    private readonly record struct DirectoryLookup(GraphUser? User, bool Failed);
 
     private async Task LoadUsersAsync(CancellationToken cancellationToken)
     {

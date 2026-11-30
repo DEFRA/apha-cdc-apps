@@ -4,7 +4,9 @@ namespace CDC.Web.Tests.TestSupport;
 
 internal sealed class FakeGraphClient : IGraphClient
 {
-    public GraphUser? User { get; init; } = new("id-1", "newuser", null, "  New", "User  ");
+    public static readonly Guid DefaultObjectId = Guid.Parse("0e8d1c5a-3b7f-4a52-9c1d-6f2a4b8e7d90");
+
+    public GraphUser? User { get; init; } = new(DefaultObjectId.ToString(), "newuser", "new.user@example.test", "  New", "User  ");
 
     public bool Throw { get; init; }
 
