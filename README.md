@@ -282,9 +282,17 @@ once, caches it in memory, renews it shortly before it expires, and attaches it 
 feature code only asks for data: inject `IGraphClient`. It is registered in `CDC.Web` with
 `AddGraphClient()`; `CDC.Api` does not use Graph and holds no Entra or Graph secret.
 
-Today it pre-fills the full name and organisation when adding a global user whose username is not yet in
-the system (`onPremisesSamAccountName` match, using `companyName`, falling back to `department`). If Graph
-is off, fails, or finds zero or several matches, the lookup behaves as before and the details are typed in.
+Today it serves the Maintain global users page, matching the user on `onPremisesSamAccountName` or `employeeId`. The lookup reads the
+user from Graph first and sends the email address Graph holds to CDC.Api: when exactly one user record already holds that address,
+whatever its username, the form opens for that record (as for an existing user) and saving updates it, so a new record is created only
+when no record holds the address. The lookup of a user who is not yet in the system pre-fills the full name from Graph, and if Graph is
+off, fails, or finds zero or several matches the lookup goes by the username alone and the name is typed in. Saving a global user,
+whether adding or editing, is different: the page reads the user's email address and object id from Graph and the API records both,
+with `IsInternal`, on every save. An add that finds a record holding the address updates that record (keeping its stored username)
+instead of creating another. Both values are mandatory, so the save is refused with a message, and nothing is written, when Graph is
+unavailable or finds no single match, no email address or no usable object id, when the directory account is already linked to another
+user, when more than one user record holds the email address, when an edit's address belongs to a different record than the one
+being edited, or when the record found is an SSO or user management system account (the API's 400).
 
 | Config key           | Purpose                                                          |
 | -------------------- | ---------------------------------------------------------------- |

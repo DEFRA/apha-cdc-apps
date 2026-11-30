@@ -9,15 +9,15 @@ namespace CDC.Api.Features.GlobalUsers.Commands;
 /// Adds or edits a global user. Mirrors the legacy <c>btnSave_Click</c> handler.
 /// </summary>
 /// <param name="Id">The user's identifier.</param>
-/// <param name="IsNew">Whether this is the "Add" flow, which records the user as internal; for an edit the stored username is kept and the flag is left as it is.</param>
-/// <param name="UserName">The username. Ignored when the user already exists.</param>
+/// <param name="IsNew">Whether this is the "Add" flow; for an edit the user must already exist. An add updates the user record that already holds the directory email address (whatever its Id or username) and creates a new record only when none does. Either way the user is recorded as internal and the stored username is kept.</param>
+/// <param name="UserName">The username the directory details were read for. For an existing user it must match the stored username (ignoring case), unless the user record was found by its email address.</param>
 /// <param name="FullName">The user's full name.</param>
 /// <param name="Organisation">The user's organisation.</param>
 /// <param name="Role">The system role to assign.</param>
 /// <param name="SubscribedToReviewEmails">Whether the user receives review notification emails.</param>
 /// <param name="LastUpdated">The row version last read for this user.</param>
-/// <param name="EmailAddress">The directory email address; used only when a new user is created.</param>
-/// <param name="SsoUserIdInt">The directory (Entra ID) object id; used only when a new user is created.</param>
+/// <param name="EmailAddress">The directory email address. Required: it is recorded on every add and edit.</param>
+/// <param name="SsoUserIdInt">The directory (Entra ID) object id. Required: it is recorded on every add and edit.</param>
 public sealed record SaveGlobalUserCommand(
     Guid Id,
     bool IsNew,

@@ -72,6 +72,32 @@ public class GlobalUsersApiServiceTests
     }
 
     [Fact]
+    public async Task LookupAsync_SendsTheDirectoryEmailAddress_WhenItIsKnown()
+    {
+        var handler = new RecordingHttpMessageHandler(HttpStatusCode.OK, """{"outcome":0}""");
+        var client = CreateClient(handler);
+
+        var result = await client.LookupAsync(@"DEFRA\jsmith", "jo.smith@example.test");
+
+        Assert.Equal("/api/global-users/lookup?userName=DEFRA%5Cjsmith&emailAddress=jo.smith@example.test", handler.LastRequestUri!.PathAndQuery);
+        Assert.Equal(GlobalUserLookupOutcome.ExistingUser, result.Outcome);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task LookupAsync_LeavesTheEmailAddressOut_WhenThereIsNone(string? emailAddress)
+    {
+        var handler = new RecordingHttpMessageHandler(HttpStatusCode.OK, """{"outcome":1}""");
+        var client = CreateClient(handler);
+
+        await client.LookupAsync(@"DEFRA\jsmith", emailAddress);
+
+        Assert.Equal("/api/global-users/lookup?userName=DEFRA%5Cjsmith", handler.LastRequestUri!.PathAndQuery);
+    }
+
+    [Fact]
     public async Task LookupAsync_ReturnsInvalidFormat_WhenTheBodyIsNull()
     {
         var client = CreateClient(new RecordingHttpMessageHandler(HttpStatusCode.OK, "null"));

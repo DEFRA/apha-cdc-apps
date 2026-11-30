@@ -11,7 +11,7 @@ public sealed record SaveGlobalUserRequest
     /// <summary>Gets the user's identifier.</summary>
     public Guid Id { get; init; }
 
-    /// <summary>Gets the username. Only used when the user does not yet exist.</summary>
+    /// <summary>Gets the username the directory details were read for. For an existing user it must match the stored username, unless the user record was found by its email address.</summary>
     public string UserName { get; init; } = string.Empty;
 
     /// <summary>Gets the user's full name.</summary>
@@ -29,10 +29,10 @@ public sealed record SaveGlobalUserRequest
     /// <summary>Gets the row version last read for this user.</summary>
     public byte[] LastUpdated { get; init; } = [];
 
-    /// <summary>Gets the email address read from the directory. Only used when the user does not yet exist.</summary>
+    /// <summary>Gets the email address read from the directory. Sent on every add and edit.</summary>
     public string? EmailAddress { get; init; }
 
-    /// <summary>Gets the directory (Entra ID) object id. Only used when the user does not yet exist.</summary>
+    /// <summary>Gets the directory (Entra ID) object id. Sent on every add and edit.</summary>
     public Guid? SsoUserIdInt { get; init; }
 }
 

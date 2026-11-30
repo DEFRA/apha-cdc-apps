@@ -22,7 +22,7 @@ internal sealed class StubGlobalUsersApiService(IReadOnlyList<GlobalUserDto> use
         return throwOnList is not null ? throw throwOnList : Task.FromResult(users);
     }
 
-    public Task<GlobalUserLookupResult> LookupAsync(string userName, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<GlobalUserLookupResult> LookupAsync(string userName, string? emailAddress = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task<GlobalUserActionResult> AddAsync(SaveGlobalUserRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

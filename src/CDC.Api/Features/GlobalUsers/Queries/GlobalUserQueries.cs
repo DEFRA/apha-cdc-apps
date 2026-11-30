@@ -43,7 +43,8 @@ public sealed class GetUsersWithGlobalRoleQueryHandler(IGlobalUsersService servi
 
 /// <summary>Looks a username up for the "Add global user" step. Mirrors the legacy <c>btnLookup_Click</c>.</summary>
 /// <param name="UserName">The username to look up.</param>
-public sealed record LookupGlobalUserQuery(string UserName) : IRequest<Result<GlobalUserLookupResult>>;
+/// <param name="EmailAddress">The email address the directory holds for the username, when known. A user record holding it is found whatever its username.</param>
+public sealed record LookupGlobalUserQuery(string UserName, string? EmailAddress = null) : IRequest<Result<GlobalUserLookupResult>>;
 
 /// <summary>Handles <see cref="LookupGlobalUserQuery"/>.</summary>
 /// <param name="service">Global users application service.</param>
@@ -52,5 +53,5 @@ public sealed class LookupGlobalUserQueryHandler(IGlobalUsersService service)
 {
     /// <inheritdoc />
     public async Task<Result<GlobalUserLookupResult>> Handle(LookupGlobalUserQuery request, CancellationToken cancellationToken) =>
-        Result.Success(await service.LookupAsync(request.UserName, cancellationToken));
+        Result.Success(await service.LookupAsync(request.UserName, request.EmailAddress, cancellationToken));
 }

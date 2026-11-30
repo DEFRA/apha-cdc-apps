@@ -205,6 +205,87 @@ public class GlobalUsersRepositoryTests : IDisposable
         await act.Should().ThrowAsync<FakeDbException>();
     }
 
+    private static readonly string[] EmailHolderColumns =
+    [
+        "Id", "UserName", "FullName", "Organisation", "SubscribedToReviewEmails", "IsProfileEditor", "IsPolicyProfileUser",
+        "SsoUserId", "SsoUserIdInt", "SsoUserIdExt", "EmailAddress", "LastUpdated"
+    ];
+
+    [Fact]
+    public async Task FindUsersByEmailAddressAsync_MapsEveryUserHoldingTheAddress_AndFlagsLegacySsoUsers()
+    {
+        var editorId = Guid.NewGuid();
+        var ssoId = Guid.NewGuid();
+        connection.Script("spgUserByEmailAddress", new FakeCommandScript
+        {
+            ResultSets =
+            [
+                new FakeResultSet(
+                    EmailHolderColumns,
+                    [
+                        [editorId, @"D\a", "A", "APHA", true, true, false, null, null, null, "a@example.test", RowVersion],
+                        [ssoId, @"D\b", "B", "Defra", false, false, true, Guid.NewGuid(), null, null, "a@example.test", RowVersion]
+                    ])
+            ]
+        });
+
+        var users = await CreateRepository().FindUsersByEmailAddressAsync("a@example.test", CancellationToken.None);
+
+        users.Should().HaveCount(2);
+        users[0].Id.Should().Be(editorId);
+        users[0].UserName.Should().Be(@"D\a");
+        users[0].Role.Should().Be(GlobalUserRole.ProfileEditor);
+        users[0].SubscribedToReviewEmails.Should().BeTrue();
+        users[0].IsSsoUser.Should().BeFalse();
+        users[0].LastUpdated.Should().Equal(RowVersion);
+        users[1].Role.Should().Be(GlobalUserRole.PolicyProfileUser);
+        users[1].IsSsoUser.Should().BeTrue();
+        var recorded = connection.Executed.Should().ContainSingle().Subject;
+        recorded.CommandType.Should().Be(CommandType.StoredProcedure);
+        recorded.Parameters["EmailAddress"].Should().Be("a@example.test");
+    }
+
+    [Fact]
+    public async Task FindUsersByEmailAddressAsync_ReadsTheColumnsByName_SoTheProcedureBeforeSsoUserIdIntStillWorks()
+    {
+        var id = Guid.NewGuid();
+        connection.Script("spgUserByEmailAddress", new FakeCommandScript
+        {
+            ResultSets =
+            [
+                new FakeResultSet(
+                    ["Id", "UserName", "FullName", "Organisation", "SubscribedToReviewEmails", "IsProfileEditor", "IsPolicyProfileUser", "SsoUserId", "SsoUserIdExt", "EmailAddress", "LastUpdated"],
+                    [[id, @"D\a", "A", "APHA", false, false, false, null, null, "a@example.test", RowVersion]])
+            ]
+        });
+
+        var users = await CreateRepository().FindUsersByEmailAddressAsync("a@example.test", CancellationToken.None);
+
+        var user = users.Should().ContainSingle().Subject;
+        user.Id.Should().Be(id);
+        user.Role.Should().Be(GlobalUserRole.None);
+    }
+
+    [Fact]
+    public async Task FindUsersByEmailAddressAsync_ReturnsNoUsers_WhenNoRowHoldsTheAddress()
+    {
+        connection.Script("spgUserByEmailAddress", new FakeCommandScript { ResultSets = [FakeResultSet.Empty(EmailHolderColumns)] });
+
+        var users = await CreateRepository().FindUsersByEmailAddressAsync("a@example.test", CancellationToken.None);
+
+        users.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task FindUsersByEmailAddressAsync_Rethrows_WhenTheDatabaseFails()
+    {
+        connection.Script("spgUserByEmailAddress", new FakeCommandScript { Throws = new FakeDbException("boom") });
+
+        var act = () => CreateRepository().FindUsersByEmailAddressAsync("a@example.test", CancellationToken.None);
+
+        await act.Should().ThrowAsync<FakeDbException>();
+    }
+
     [Fact]
     public async Task SaveGlobalUserAsync_PassesRoleFlagsAndRowVersion()
     {
@@ -266,6 +347,19 @@ public class GlobalUsersRepositoryTests : IDisposable
         var act = () => CreateRepository().SaveGlobalUserAsync(User(), CancellationToken.None);
 
         await act.Should().ThrowAsync<DuplicateUsernameException>();
+    }
+
+    [Theory]
+    [InlineData("There is already a user with the specified email address", "The email address from the directory is already recorded for another user.")]
+    [InlineData("The directory account is already linked to another user", "The directory account is already linked to another user.")]
+    [InlineData("Cannot insert duplicate key row in object 'dbo.User' with unique index 'IX_User_SsoUserIdInt'.", "The directory account is already linked to another user.")]
+    public async Task SaveGlobalUserAsync_ThrowsDirectoryDetailsInUseException_WhenAnotherUserHoldsTheEmailOrTheDirectoryAccount(string databaseMessage, string expectedMessage)
+    {
+        connection.Script("spiGlobalUser", new FakeCommandScript { Throws = new FakeDbException(databaseMessage) });
+
+        var act = () => CreateRepository().SaveGlobalUserAsync(User(), CancellationToken.None);
+
+        (await act.Should().ThrowAsync<DirectoryDetailsInUseException>()).Which.Message.Should().Be(expectedMessage);
     }
 
     [Fact]

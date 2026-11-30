@@ -33,20 +33,20 @@ public sealed record GlobalUser
     public required byte[] LastUpdated { get; init; }
 
     /// <summary>
-    /// Gets the email address read from the directory, recorded only when a new user is created so the user can be matched and
-    /// emailed before their first sign-in. Never changes an existing user.
+    /// Gets the email address read from the directory, recorded on every save so the user can be matched and emailed before their
+    /// first sign-in. A null leaves the stored address alone.
     /// </summary>
     public string? EmailAddress { get; init; }
 
     /// <summary>
-    /// Gets the Entra ID object id read from the directory, recorded only when a new user is created so the user is matched by it
-    /// from their first sign-in. Never changes an existing user.
+    /// Gets the Entra ID object id read from the directory, recorded on every save so the user is matched by it from their first
+    /// sign-in. A null leaves the stored object id alone.
     /// </summary>
     public Guid? SsoUserIdInt { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether saving records the user as an internal user: set when a user is added from the lookup, whether
-    /// the user is new or already exists. Saving an edit leaves the stored flag as it is.
+    /// Gets a value indicating whether saving records the user as an internal user. The Global users page sets it on every add and
+    /// edit; the stored flag is only ever set, never cleared.
     /// </summary>
     public bool IsInternal { get; init; }
 }

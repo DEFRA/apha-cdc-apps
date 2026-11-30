@@ -27,13 +27,20 @@ public interface IGlobalUsersService
     /// <returns>The users with a global role; empty when there are none.</returns>
     Task<IReadOnlyList<GlobalUserDto>> GetUsersWithGlobalRoleAsync(CancellationToken cancellationToken);
 
-    /// <summary>Classifies a username for the "Add global user" lookup step and returns the details to pre-fill.</summary>
+    /// <summary>
+    /// Classifies a username for the "Add global user" lookup step and returns the details to pre-fill. A single user record that
+    /// already holds the directory email address is the one found, whatever its username.
+    /// </summary>
     /// <param name="userName">The username to look up.</param>
+    /// <param name="emailAddress">The email address the directory holds for the username, when it is known.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>The lookup outcome.</returns>
-    Task<GlobalUserLookupResult> LookupAsync(string userName, CancellationToken cancellationToken);
+    Task<GlobalUserLookupResult> LookupAsync(string userName, string? emailAddress, CancellationToken cancellationToken);
 
-    /// <summary>Validates and saves a global user (add or edit).</summary>
+    /// <summary>
+    /// Validates and saves a global user (add or edit). An add updates the user record that already holds the directory email
+    /// address and creates a new record only when no record holds it.
+    /// </summary>
     /// <param name="command">The user to save.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>Success, or the validation/concurrency/not-found failure.</returns>
