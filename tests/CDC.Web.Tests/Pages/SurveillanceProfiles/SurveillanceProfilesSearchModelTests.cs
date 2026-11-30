@@ -1299,6 +1299,26 @@ public class SurveillanceProfilesSearchModelTests
         Assert.Equal(expected, pageModel.SearchForType);
     }
 
+    [Theory]
+    [InlineData("all", true, false, "all")]
+    [InlineData("ALL", true, false, "all")]
+    [InlineData("exact", false, true, "exact")]
+    [InlineData("anything", false, true, "exact")]
+    public void SearchFor_SetsBothModeFlagsAndReadsBackTheMode(
+        string value,
+        bool expectedAllWords,
+        bool expectedExactPhrase,
+        string expectedReadBack)
+    {
+        var pageModel = CreatePageModel([]);
+
+        pageModel.SearchFor = value;
+
+        Assert.Equal(expectedAllWords, pageModel.SearchForAllWords);
+        Assert.Equal(expectedExactPhrase, pageModel.SearchForExactPhrase);
+        Assert.Equal(expectedReadBack, pageModel.SearchFor);
+    }
+
     private static FakeUrlHelper CreateUrlHelper() => new(values =>
     {
         var query = string.Join("&", values.Select(pair => $"{pair.Key}={pair.Value}"));
