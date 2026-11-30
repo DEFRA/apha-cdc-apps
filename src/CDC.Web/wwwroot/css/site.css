@@ -1438,6 +1438,9 @@ hr.govuk-section-break.app-audit-trail-details-separator {
   overflow: hidden;
   opacity: 1;
   transition: max-height .3s ease, opacity .2s ease;
+  /* Room for radio/checkbox focus rings that extend past the content box and would be clipped. */
+  padding: 10px;
+  margin: -10px;
 }
 
 .app-filters__content[hidden] {
