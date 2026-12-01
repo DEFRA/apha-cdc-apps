@@ -278,6 +278,7 @@ public class LandingExternalAuthSmokeTests : IClassFixture<CdcWebTestFactory>
         var body = await client.GetStringAsync("/Landing/External");
 
         Assert.Contains("href=\"/Reports/DiseaseRanking\">Disease ranking report</a>", body);
+        Assert.Contains("View Disease ranking report.", body);
         Assert.Contains("General reports", body);
     }
 
@@ -295,6 +296,18 @@ public class LandingExternalAuthSmokeTests : IClassFixture<CdcWebTestFactory>
                 System.Text.RegularExpressions.RegexOptions.None,
                 TimeSpan.FromSeconds(5)),
             body);
+    }
+
+    // Legacy Home.aspx intro and disease ranking description, word for word.
+    [Fact]
+    public async Task Internal_UsesTheLegacyIntroductionAndDiseaseRankingDescription()
+    {
+        var client = await _factory.SignedInClientAsync();
+
+        var body = await client.GetStringAsync("/Landing/Internal");
+
+        Assert.Contains("risk ranking tool. It is focused on the UK situation. Its standardised approach", body);
+        Assert.Contains("View Disease ranking report.", body);
     }
 
     // Every link on the External page, plus the footer's Help and Support, must open for a CIDM-only session
