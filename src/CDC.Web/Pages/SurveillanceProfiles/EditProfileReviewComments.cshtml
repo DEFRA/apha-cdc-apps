@@ -6,11 +6,11 @@
 }
 @if (Model.CurrentSection is not null)
 {
-    var tabsModel = Model.BuildTabs();
+    var tabsModel = Model.BuildTabs(panelId: "profile-review-comments-panel");
 
     <div class="govuk-tabs app-tab-carousel">
         <partial name="_ProfileSectionTabs" model="tabsModel" />
-        <div class="govuk-tabs__panel" id="profile-review-comments-panel" data-app-paged-region>
+        <div class="govuk-tabs__panel" id="profile-review-comments-panel" role="tabpanel" aria-labelledby="@tabsModel.ActiveTabId" data-app-paged-region>
             @if (Model.ActionMessage is not null)
             {
                 if (Model.ActionMessageIsError)

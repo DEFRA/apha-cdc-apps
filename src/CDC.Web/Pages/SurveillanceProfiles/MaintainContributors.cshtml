@@ -168,8 +168,14 @@
                             <label class="govuk-label" asp-for="LookupUserName">Username</label>
                             <input class="govuk-input govuk-input--width-20" asp-for="LookupUserName" maxlength="50" />
                         </div>
-                        <button type="submit" class="govuk-button govuk-button--secondary">Look up</button>
-                        <a class="govuk-button govuk-button--secondary" href="@Model.BuildCloseEditUrl()">Cancel</a>
+                        <div class="govuk-!-margin-bottom-4">
+                            <button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0">Look up</button>
+                        </div>
+                        @* As in legacy, OK is shown from the start but stays disabled until a user has been looked up. *@
+                        <div class="app-contributor-edit__actions">
+                            <button type="button" class="govuk-button govuk-!-margin-bottom-0" disabled aria-disabled="true">OK</button>
+                            <a class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" href="@Model.BuildCloseEditUrl()">Cancel</a>
+                        </div>
                     }
                 </form>
             }

@@ -230,8 +230,9 @@ public abstract class ProfileSectionTabPageModel(
     /// <summary>Builds the tab strip for the selected section.</summary>
     /// <param name="submitHandler">When set, tabs post to this page handler (which receives the tab's name in
     /// <c>tab</c>) instead of being plain links, so the page can save before navigating.</param>
+    /// <param name="panelId">The id of the panel holding the active tab's content.</param>
     /// <returns>The visible tabs with the active one marked.</returns>
-    public ProfileSectionTabsViewModel BuildTabs(string? submitHandler = null)
+    public ProfileSectionTabsViewModel BuildTabs(string? submitHandler = null, string? panelId = null)
     {
         var section = CurrentSection ?? throw new InvalidOperationException("The tab strip needs a selected section.");
 
@@ -247,7 +248,7 @@ public abstract class ProfileSectionTabPageModel(
             ? null
             : Url.Page(ProfileSectionTabs.PagePath(ActiveTab), submitHandler, new { profileId = ProfileId, section = section.Id });
 
-        return new ProfileSectionTabsViewModel(tabs, submitUrl);
+        return new ProfileSectionTabsViewModel(tabs, submitUrl, panelId);
     }
 
     /// <summary>

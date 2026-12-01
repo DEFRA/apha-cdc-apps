@@ -87,6 +87,10 @@ public class DiseaseRankingIntegrationTests
         Assert.Equal(2, Regex.Count(body, ">All viral diseases<", RegexOptions.None, TimeSpan.FromSeconds(5)));
         Assert.Equal(2, Regex.Count(body, "href=\"/DiseaseRanking/EditFilters\"", RegexOptions.None, TimeSpan.FromSeconds(5)));
         Assert.Equal(2, Regex.Count(body, ">--Select Disease Ranking Report--<", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.DoesNotContain("data-auto-submit", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("auto-submit-select.js", body, StringComparison.Ordinal);
+        Assert.Contains("Download PDF<span class=\"govuk-visually-hidden\"> of scored RFI graphs</span></button>", body, StringComparison.Ordinal);
+        Assert.Contains("Download PDF<span class=\"govuk-visually-hidden\"> of ranked RFI graphs</span></button>", body, StringComparison.Ordinal);
         Assert.DoesNotContain("There is a problem", body, StringComparison.Ordinal);
     }
 

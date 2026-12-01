@@ -1,6 +1,8 @@
 using CDC.Common.Auth;
+using CDC.Web.Authorization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -63,8 +65,12 @@ public class SessionController(IOptions<SessionTimeoutOptions> sessionTimeout, I
     [HttpGet]
     public IActionResult SignInAgain(string? returnUrl)
     {
-        // Only a path on this site is returned to: anything else would make signing in an open redirect.
-        var target = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action("Internal", HomeController);
+        // Only a path on this site is returned to: anything else would make signing in an open redirect. With no page to go back to,
+        // an external user goes to their own home page, not the internal one.
+        var home = InternalOrExternalAuthenticationScheme.SelectCookieScheme(HttpContext) == CookieAuthenticationDefaults.AuthenticationScheme
+            ? "External"
+            : "Internal";
+        var target = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action(home, HomeController);
 
         // A session that was kept alive meanwhile, from another tab say, needs no sign-in.
         if (User.Identity?.IsAuthenticated == true)

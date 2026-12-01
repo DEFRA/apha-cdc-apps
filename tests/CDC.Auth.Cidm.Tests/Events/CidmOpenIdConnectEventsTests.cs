@@ -415,6 +415,25 @@ public class CidmOpenIdConnectEventsTests
         Assert.Equal("protected-state", context.ProtocolMessage.State);
     }
 
+    // The Content-Security-Policy refuses an inline script without the response's nonce, so a sign-out page without it is a blank page.
+    [Fact]
+    public async Task RedirectToIdentityProviderForSignOut_PutsTheResponsesCspNonceOnTheAutoSubmitScript()
+    {
+        var httpContext = new DefaultHttpContext { Response = { Body = new MemoryStream() } };
+        httpContext.Items[CDC.Common.Security.ContentSecurityPolicyNonce.ItemKey] = "nonce-from-middleware";
+        var context = new RedirectContext(
+            httpContext, CreateScheme(), new OpenIdConnectOptions { StateDataFormat = new FakeStateDataFormat() }, new AuthenticationProperties())
+        {
+            ProtocolMessage = new OpenIdConnectMessage { IssuerAddress = "https://cidm.test/signout" }
+        };
+
+        await CreateEvents().RedirectToIdentityProviderForSignOut(context);
+
+        httpContext.Response.Body.Seek(0, SeekOrigin.Begin);
+        var body = new StreamReader(httpContext.Response.Body).ReadToEnd();
+        Assert.Contains("<script nonce=\"nonce-from-middleware\">", body);
+    }
+
     private sealed class CapturingStateDataFormat : ISecureDataFormat<AuthenticationProperties>
     {
         public AuthenticationProperties? Protected { get; private set; }

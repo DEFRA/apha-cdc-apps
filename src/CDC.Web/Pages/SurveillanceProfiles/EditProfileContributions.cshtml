@@ -9,11 +9,11 @@
    Organisation and Contribution date and time, newest contribution first. *@
 @if (Model.CurrentSection is not null)
 {
-    var tabsModel = Model.BuildTabs();
+    var tabsModel = Model.BuildTabs(panelId: "profile-contributions-panel");
 
     <div class="govuk-tabs app-tab-carousel">
         <partial name="_ProfileSectionTabs" model="tabsModel" />
-        <div class="govuk-tabs__panel" id="profile-contributions-panel" data-app-paged-region>
+        <div class="govuk-tabs__panel" id="profile-contributions-panel" role="tabpanel" aria-labelledby="@tabsModel.ActiveTabId" data-app-paged-region>
             <form method="get" class="govuk-!-margin-top-3 app-items-per-page">
                 <input type="hidden" name="section" value="@Model.CurrentSection.Id" />
                 <input type="hidden" name="sortColumn" value="@Model.SortColumn" />

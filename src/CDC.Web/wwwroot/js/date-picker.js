@@ -285,11 +285,12 @@
         build() {
             this.$toggle = createElement('button', 'app-date-picker__toggle', {
                 type: 'button',
+                'aria-label': this.name,
                 'aria-haspopup': 'dialog',
                 'aria-expanded': 'false',
                 'aria-controls': this.id
             });
-            this.$toggle.append(createElement('span', 'govuk-visually-hidden', {}, this.name));
+            this.returnTarget = this.$toggle;
             this.$calendar = createElement('div', 'app-date-picker__calendar', {
                 id: this.id,
                 role: 'dialog',
@@ -421,6 +422,7 @@
             }
 
             openPicker = this;
+            this.returnTarget = focus ? this.$toggle : (this.$input ?? this.$toggle);
             this.selected = this.readValue();
             this.focusDay = this.selected ?? today();
 
@@ -530,10 +532,12 @@
             return $cell;
         }
 
+        // The user goes back to what opened the grid - the icon, or the box when it was clicked - as the WAI-ARIA date
+        // picker pattern has it, so a screen reader announces the icon again and the name never depends on earlier use.
         select(date) {
             this.close();
             this.writeValue(date);
-            (this.$input ?? this.$toggle).focus();
+            this.returnTarget.focus();
         }
 
         focusDayButton() {
@@ -630,6 +634,7 @@
             } else if (event.key === 'ArrowDown' && event.target === this.$input) {
                 event.preventDefault();
                 this.open({ focus: true });
+                this.returnTarget = this.$input;
             }
         }
 

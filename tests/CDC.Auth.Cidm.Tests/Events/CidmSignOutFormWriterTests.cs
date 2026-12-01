@@ -48,4 +48,31 @@ public class CidmSignOutFormWriterTests
         Assert.Contains("cidmSignOutForm", html);
         Assert.Contains(".submit()", html);
     }
+
+    // The Content-Security-Policy runs only inline scripts that carry the response's nonce; without it the form is never submitted
+    // and the user is left on a blank page.
+    [Fact]
+    public void WriteForm_PutsTheNonceOnTheAutoSubmitScript()
+    {
+        var html = CidmSignOutFormWriter.WriteForm("https://cidm.test/signout", null, null, null, "abc123_-");
+
+        Assert.Contains("<script nonce=\"abc123_-\">document.getElementById('cidmSignOutForm').submit();</script>", html);
+    }
+
+    [Fact]
+    public void WriteForm_HtmlEncodesTheNonce()
+    {
+        var html = CidmSignOutFormWriter.WriteForm("https://cidm.test/signout", null, null, null, "\"><b>");
+
+        Assert.DoesNotContain("nonce=\"\"><b>", html);
+    }
+
+    [Fact]
+    public void WriteForm_WithoutANonce_WritesAPlainScript()
+    {
+        var html = CidmSignOutFormWriter.WriteForm("https://cidm.test/signout", null, null, null);
+
+        Assert.Contains("<script>document", html);
+        Assert.DoesNotContain("nonce=", html);
+    }
 }

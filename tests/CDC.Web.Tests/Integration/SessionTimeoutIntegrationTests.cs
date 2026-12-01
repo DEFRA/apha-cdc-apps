@@ -289,8 +289,19 @@ public class SessionTimeoutIntegrationTests : IClassFixture<CdcWebTestFactory>
 
         var html = await client.GetStringAsync("/Landing/Internal?page=2");
 
-        Assert.Contains("method=\"get\" action=\"/Session/SignInAgain\"", html);
-        Assert.Contains("name=\"returnUrl\" value=\"/Landing/Internal?page=2\"", html);
+        Assert.Contains("href=\"/Session/SignInAgain?returnUrl=%2FLanding%2FInternal%3Fpage%3D2\"", html);
+        Assert.DoesNotContain("action=\"/Session/SignInAgain\"", html);
+    }
+
+    // A link is followed whatever the Content-Security-Policy form-action list says; a form's redirect to the identity provider is not.
+    [Fact]
+    public async Task TheSessionExpiredDialogSignsInAgainWithALinkNotAForm()
+    {
+        var client = await _factory.SignedInClientAsync();
+
+        var html = await client.GetStringAsync("/Landing/Internal");
+
+        Assert.Matches(@"<a class=""govuk-button[^>]*href=""/Session/SignInAgain[^""]*"">Sign in again</a>", html);
     }
 
     // A page that answers a form post cannot be asked for again with a plain request, so there is nothing to return the user to.
@@ -303,8 +314,8 @@ public class SessionTimeoutIntegrationTests : IClassFixture<CdcWebTestFactory>
 
         var html = await response.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("name=\"returnUrl\" />", html);
-        Assert.DoesNotContain("name=\"returnUrl\" value=", html);
+        Assert.Contains("href=\"/Session/SignInAgain\"", html);
+        Assert.DoesNotContain("returnUrl=", html);
     }
 
     [Fact]

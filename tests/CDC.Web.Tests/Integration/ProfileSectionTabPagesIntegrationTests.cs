@@ -254,6 +254,19 @@ public class ProfileSectionTabPagesIntegrationTests : IClassFixture<CdcWebTestFa
         Assert.Contains("/js/tab-carousel.js", body);
     }
 
+    // Narrator must announce the same role ("tab, selected, 1 of 3") whichever tab is active, so the Questions tabs
+    // are buttons that carry the tab role rather than plain buttons that become links on the other pages.
+    [Fact]
+    public async Task EditProfileQuestions_ExposesTheTabsAsATabListWithTheActiveTabSelected()
+    {
+        var body = await GetAsync("EditProfileQuestions", Profile());
+
+        Assert.Contains("role=\"tablist\"", body);
+        Assert.Contains("<button type=\"submit\" class=\"govuk-tabs__tab app-tab-button\" id=\"profile-section-tab-questions\" role=\"tab\" aria-selected=\"true\" aria-controls=\"profile-questions-panel\"", body);
+        Assert.Contains("<button type=\"submit\" class=\"govuk-tabs__tab app-tab-button\" id=\"profile-section-tab-references\" role=\"tab\" aria-selected=\"false\" name=\"tab\"", body);
+        Assert.Contains("id=\"profile-questions-panel\" role=\"tabpanel\" aria-labelledby=\"profile-section-tab-questions\"", body);
+    }
+
     [Fact]
     public async Task EditProfileReferences_RendersBothKindsOfReference_WithLinkTabsAndPaginationOnTheSameTab()
     {
@@ -264,7 +277,11 @@ public class ProfileSectionTabPagesIntegrationTests : IClassFixture<CdcWebTestFa
         Assert.DoesNotContain("OIE Terrestrial Manual.", body);
         Assert.Contains($"href=\"/SurveillanceProfiles/EditProfileFurtherInformation/{ProfileId}?section={SummarySectionId}\"", body);
         Assert.Contains($"href=\"/SurveillanceProfiles/EditProfileAllRevisionDates/{ProfileId}?section={SummarySectionId}\"", body);
-        Assert.Contains("aria-current=\"page\"", body);
+        Assert.Contains("role=\"tablist\"", body);
+        Assert.Contains($"id=\"profile-section-tab-references\" role=\"tab\" aria-selected=\"true\" aria-controls=\"profile-references-panel\">References</a>", body);
+        Assert.Contains("id=\"profile-section-tab-furtherinformation\" role=\"tab\" aria-selected=\"false\">Further information</a>", body);
+        Assert.Contains("role=\"tabpanel\" aria-labelledby=\"profile-section-tab-references\"", body);
+        Assert.DoesNotContain("role=\"tab\" aria-current", body);
         Assert.Contains($"href=\"/SurveillanceProfiles/EditProfileReferences/{ProfileId}?section={EpidemiologySectionId}\"", body);
         Assert.Contains($"href=\"/SurveillanceProfiles/EditProfileQuestions/{ProfileId}?section={EpidemiologySectionId}\"", body);
     }

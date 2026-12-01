@@ -13,7 +13,7 @@
 }
 @if (Model.CurrentSection is not null)
 {
-    var tabsModel = Model.BuildTabs("NavigateTab");
+    var tabsModel = Model.BuildTabs("NavigateTab", "profile-questions-panel");
 
     <form method="post">
         <input type="hidden" name="profileVersionId" value="@Model.CurrentProfileVersionId" />
@@ -147,7 +147,7 @@
 
         <div class="govuk-tabs app-tab-carousel">
             <partial name="_ProfileSectionTabs" model="tabsModel" />
-            <div class="govuk-tabs__panel" id="profile-questions-panel">
+            <div class="govuk-tabs__panel" id="profile-questions-panel" role="tabpanel" aria-labelledby="@tabsModel.ActiveTabId">
                 @if (Model.HasNoVersion)
                 {
                     <div class="govuk-inset-text">This profile has no current version to browse.</div>
