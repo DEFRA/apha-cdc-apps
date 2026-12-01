@@ -569,6 +569,8 @@ public partial class MaintainContributorsIntegrationTests
         Assert.True(response.IsSuccessStatusCode);
         Assert.Contains("Add profile contributor", body);
         Assert.Contains("Look up", body);
+        Assert.Matches("<button type=\"button\"[^>]*\\bdisabled\\b[^>]*>OK</button>", body);
+        Assert.Contains(">Cancel</a>", body);
     }
 
     [Fact]
