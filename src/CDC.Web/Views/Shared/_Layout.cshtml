@@ -94,8 +94,8 @@
                     Signed in as <strong>@displayName</strong>
                     @if (isExternalUser)
                     {
-                        <text>&middot; <a class="govuk-link" href="@CidmOptionsAccessor.Value.AccountPortalUrl" target="_blank" rel="noopener noreferrer">CIDM account</a></text>
-                        <text>&middot; <a class="govuk-link" asp-controller="Account" asp-action="Logout">Sign out</a></text>
+                        <text><span class="app-banner-row__divider" aria-hidden="true">|</span> <a class="govuk-link" href="@CidmOptionsAccessor.Value.AccountPortalUrl" target="_blank" rel="noopener noreferrer">CIDM account</a></text>
+                        <text><span class="app-banner-row__divider" aria-hidden="true">|</span> <a class="govuk-link" asp-controller="Account" asp-action="Logout">Sign out</a></text>
                     }
                 </p>
             }

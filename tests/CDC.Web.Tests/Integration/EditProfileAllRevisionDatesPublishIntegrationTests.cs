@@ -252,7 +252,7 @@ public class EditProfileAllRevisionDatesPublishIntegrationTests
         Assert.Contains("There are 2 validation errors", body);
         Assert.Contains("<li>1.0 \"Revision dates, Next policy review\" is required</li>", body);
         Assert.Contains("<li>3.2 Cattle Row 2, \"Laboratory test - Name\" is required</li>", body);
-        Assert.Contains("Error: Title: Anthrax", body);
+        Assert.Contains("Error: Anthrax", body);
         Assert.DoesNotContain("Successfully published", body);
         Assert.Contains("7. Wider society", Regex.Match(body, "app-subnav__item--current\"[\\s\\S]*?</li>", RegexOptions.None, TimeSpan.FromSeconds(5)).Value);
         Assert.Contains("<h3 class=\"govuk-heading-s\">7. WiderSociety</h3>", body);
@@ -287,7 +287,7 @@ public class EditProfileAllRevisionDatesPublishIntegrationTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains(message, body);
         Assert.Contains("There is a problem", body);
-        Assert.Contains("Error: Title: Anthrax", body);
+        Assert.Contains("Error: Anthrax", body);
         Assert.DoesNotContain("Successfully published", body);
         Assert.DoesNotContain("validation error", body);
         Assert.Contains("<h3 class=\"govuk-heading-s\">3. Epidemiology</h3>", body);
