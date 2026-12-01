@@ -3,6 +3,7 @@ using System.Text.Json;
 using CDC.Auth.Cidm.Claims;
 using CDC.Auth.Cidm.Options;
 using CDC.Common.Auth;
+using CDC.Common.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Http;
@@ -148,7 +149,8 @@ public sealed partial class CidmOpenIdConnectEvents : OpenIdConnectEvents
             endSessionEndpoint,
             context.ProtocolMessage.IdTokenHint,
             context.ProtocolMessage.PostLogoutRedirectUri,
-            context.ProtocolMessage.State));
+            context.ProtocolMessage.State,
+            ContentSecurityPolicyNonce.Get(context.HttpContext)));
     }
 
     /// <inheritdoc />

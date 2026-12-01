@@ -1,5 +1,6 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
+using CDC.Common.Security;
 
 namespace CDC.Web.Infrastructure.Security;
 
@@ -10,7 +11,7 @@ namespace CDC.Web.Infrastructure.Security;
 /// </summary>
 public sealed class SecurityHeadersMiddleware
 {
-    internal const string NonceItemKey = "CDC.Web.Security.CspNonce";
+    internal const string NonceItemKey = ContentSecurityPolicyNonce.ItemKey;
 
     // 128 bits, as the CSP specification recommends for a nonce.
     private const int NonceSizeInBytes = 16;

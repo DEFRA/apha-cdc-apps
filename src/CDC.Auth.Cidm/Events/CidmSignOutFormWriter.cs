@@ -10,9 +10,12 @@ namespace CDC.Auth.Cidm.Events;
 /// </summary>
 internal static class CidmSignOutFormWriter
 {
-    public static string WriteForm(string endSessionEndpoint, string? idTokenHint, string? postLogoutRedirectUri, string? state)
+    /// <param name="scriptNonce">The response's Content-Security-Policy nonce. The policy blocks an inline script without it, which
+    /// leaves the user on a blank page, so it goes on the auto-submit script.</param>
+    public static string WriteForm(string endSessionEndpoint, string? idTokenHint, string? postLogoutRedirectUri, string? state, string? scriptNonce = null)
     {
         var encoder = HtmlEncoder.Default;
+        var nonceAttribute = string.IsNullOrEmpty(scriptNonce) ? string.Empty : $" nonce=\"{encoder.Encode(scriptNonce)}\"";
 
         return $"""
             <!DOCTYPE html>
@@ -28,7 +31,7 @@ internal static class CidmSignOutFormWriter
                   <input type="submit" value="Continue" />
                 </noscript>
               </form>
-              <script>document.getElementById('cidmSignOutForm').submit();</script>
+              <script{nonceAttribute}>document.getElementById('cidmSignOutForm').submit();</script>
             </body>
             </html>
             """;

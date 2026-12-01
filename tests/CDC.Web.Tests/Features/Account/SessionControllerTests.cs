@@ -1,9 +1,11 @@
 using System.Reflection;
 using System.Security.Claims;
+using CDC.Auth.Entra;
 using CDC.Common.Auth;
 using CDC.Web.Features.Account;
 using CDC.Web.Tests.TestSupport;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -19,25 +21,33 @@ public class SessionControllerTests
         out FakeAuthenticationService authService,
         ClaimsPrincipal? user = null,
         TimeSpan clockOffset = default,
-        bool validAntiforgeryToken = true)
+        bool validAntiforgeryToken = true,
+        bool externalSessionCookie = false)
     {
         authService = new FakeAuthenticationService();
         var services = new ServiceCollection();
         services.AddSingleton<IAuthenticationService>(authService);
+        services.AddOptions();
+        services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options => options.Cookie.Name = "cdc-external");
+        services.Configure<CookieAuthenticationOptions>(EntraAuthenticationDefaults.CookieAuthenticationScheme, options => options.Cookie.Name = "cdc-internal");
+
+        var httpContext = new DefaultHttpContext
+        {
+            RequestServices = services.BuildServiceProvider(),
+            User = user ?? new ClaimsPrincipal(new ClaimsIdentity())
+        };
+
+        if (externalSessionCookie)
+        {
+            httpContext.Request.Headers.Cookie = "cdc-external=expired-ticket";
+        }
 
         return new SessionController(
             Microsoft.Extensions.Options.Options.Create(new SessionTimeoutOptions()),
             new FakeAntiforgery { RequestIsValid = validAntiforgeryToken },
             new FixedTimeProvider(Now + clockOffset))
         {
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = new DefaultHttpContext
-                {
-                    RequestServices = services.BuildServiceProvider(),
-                    User = user ?? new ClaimsPrincipal(new ClaimsIdentity())
-                }
-            },
+            ControllerContext = new ControllerContext { HttpContext = httpContext },
             Url = new FakeUrlHelper()
         };
     }
@@ -173,6 +183,19 @@ public class SessionControllerTests
         var result = controller.SignInAgain(returnUrl);
 
         Assert.Equal("/Landing/Internal", Assert.IsType<ChallengeResult>(result).Properties!.RedirectUri);
+    }
+
+    // An external user must not come back from signing in on the internal home page, which is not theirs.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://elsewhere.example/phish")]
+    public void SignInAgain_ForAnExternalUserWithNoPageToReturnTo_ReturnsThemToTheExternalHomePage(string? returnUrl)
+    {
+        var controller = CreateController(out _, externalSessionCookie: true);
+
+        var result = controller.SignInAgain(returnUrl);
+
+        Assert.Equal("/Landing/External", Assert.IsType<ChallengeResult>(result).Properties!.RedirectUri);
     }
 
     [Fact]
