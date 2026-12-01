@@ -434,6 +434,22 @@ public class CidmOpenIdConnectEventsTests
         Assert.Contains("<script nonce=\"nonce-from-middleware\">", body);
     }
 
+    // form-action is checked at every redirect hop after the post, so CIDM's chain of redirects would otherwise be blocked part-way.
+    [Fact]
+    public async Task RedirectToIdentityProviderForSignOut_LeavesFormActionOutOfTheResponsesPolicy()
+    {
+        var httpContext = new DefaultHttpContext { Response = { Body = new MemoryStream() } };
+        var context = new RedirectContext(
+            httpContext, CreateScheme(), new OpenIdConnectOptions { StateDataFormat = new FakeStateDataFormat() }, new AuthenticationProperties())
+        {
+            ProtocolMessage = new OpenIdConnectMessage { IssuerAddress = "https://cidm.test/signout" }
+        };
+
+        await CreateEvents().RedirectToIdentityProviderForSignOut(context);
+
+        Assert.True(CDC.Common.Security.ContentSecurityPolicyFormAction.IsAllowed(httpContext));
+    }
+
     private sealed class CapturingStateDataFormat : ISecureDataFormat<AuthenticationProperties>
     {
         public AuthenticationProperties? Protected { get; private set; }

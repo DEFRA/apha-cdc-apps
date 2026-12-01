@@ -116,6 +116,12 @@ public sealed class SecurityHeadersMiddleware
             "frame-ancestors 'none'"
         };
 
+        // Left out for the sign-out form, whose redirects through the identity provider's other hosts form-action would block.
+        if (ContentSecurityPolicyFormAction.IsAllowed(context))
+        {
+            directives.RemoveAll(directive => directive.StartsWith("form-action ", StringComparison.Ordinal));
+        }
+
         // Behind the load balancer every page is served over HTTPS, so any http:// address a page holds is fetched over
         // HTTPS instead of being sent in the clear. Left out of plain-HTTP responses (a local run), where it would break
         // every asset.

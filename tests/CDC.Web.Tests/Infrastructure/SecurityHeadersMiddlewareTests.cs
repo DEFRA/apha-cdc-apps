@@ -59,6 +59,23 @@ public class SecurityHeadersMiddlewareTests
         Assert.Contains("form-action 'self' https://idp.test;", policy, StringComparison.Ordinal);
     }
 
+    // The sign-out form is answered with redirects through hosts the list does not hold, which form-action would block part-way.
+    [Fact]
+    public async Task FormAction_IsLeftOut_WhenTheResponseAllowsTheRedirectChain()
+    {
+        await using var app = await StartAsync(context =>
+        {
+            CDC.Common.Security.ContentSecurityPolicyFormAction.AllowRedirectChain(context);
+            return Task.CompletedTask;
+        });
+
+        var policy = string.Join(",", (await app.GetTestClient().GetAsync("/")).Headers.GetValues("Content-Security-Policy"));
+
+        Assert.DoesNotContain("form-action", policy, StringComparison.Ordinal);
+        Assert.Contains("script-src 'self' 'nonce-", policy, StringComparison.Ordinal);
+        Assert.Contains("frame-ancestors 'none'", policy, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("Development", "connect-src 'self' ws://localhost:* wss://localhost:*;")]
     [InlineData("Production", "connect-src 'self';")]
