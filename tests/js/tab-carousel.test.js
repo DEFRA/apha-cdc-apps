@@ -145,6 +145,91 @@ describe('tab-carousel links', () => {
   });
 });
 
+describe('tab-carousel keyboard', () => {
+  function renderTabs() {
+    document.body.innerHTML = `
+      <div class="app-tab-carousel">
+        <div class="app-tab-carousel__scroll">
+          <ul role="tablist">
+            <li role="presentation"><a role="tab" aria-selected="false" href="#one">One</a></li>
+            <li role="presentation"><a role="tab" aria-selected="true" href="#two">Two</a></li>
+            <li role="presentation"><a role="tab" aria-selected="false" href="#three">Three</a></li>
+          </ul>
+        </div>
+      </div>`;
+
+    return Array.from(document.querySelectorAll('[role="tab"]'));
+  }
+
+  function press(element, key, init = {}) {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    element.dispatchEvent(event);
+    return event;
+  }
+
+  it('puts only the selected tab in the Tab order', async () => {
+    const tabs = renderTabs();
+
+    await loadScript();
+
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
+  });
+
+  it('puts the first tab in the Tab order when none is selected', async () => {
+    const tabs = renderTabs();
+    tabs[1].setAttribute('aria-selected', 'false');
+
+    await loadScript();
+
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+  });
+
+  it('moves focus to the next and previous tab with the arrow keys, wrapping at either end', async () => {
+    const tabs = renderTabs();
+    await loadScript();
+    tabs[1].focus();
+
+    const right = press(tabs[1], 'ArrowRight');
+    expect(document.activeElement).toBe(tabs[2]);
+    expect(right.defaultPrevented).toBe(true);
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, -1, 0]);
+
+    press(tabs[2], 'ArrowRight');
+    expect(document.activeElement).toBe(tabs[0]);
+
+    press(tabs[0], 'ArrowLeft');
+    expect(document.activeElement).toBe(tabs[2]);
+  });
+
+  it('moves focus to the first and last tab with Home and End', async () => {
+    const tabs = renderTabs();
+    await loadScript();
+
+    press(tabs[1], 'End');
+    expect(document.activeElement).toBe(tabs[2]);
+
+    press(tabs[2], 'Home');
+    expect(document.activeElement).toBe(tabs[0]);
+  });
+
+  it('leaves other keys and modified arrow keys alone', async () => {
+    const tabs = renderTabs();
+    await loadScript();
+    tabs[1].focus();
+
+    expect(press(tabs[1], 'Enter').defaultPrevented).toBe(false);
+    expect(press(tabs[1], 'ArrowRight', { altKey: true }).defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(tabs[1]);
+  });
+
+  it('ignores key presses that do not come from a tab', async () => {
+    renderTabs();
+    await loadScript();
+
+    expect(press(document.querySelector('ul'), 'ArrowRight').defaultPrevented).toBe(false);
+  });
+});
+
 describe('tab-carousel selected tab', () => {
   it('scrolls a selected tab that lies beyond the right edge into view, when the tabs overflow', async () => {
     const { scroller } = renderCarousel({

@@ -34,6 +34,54 @@
         scroller.scrollBy({ left: direction * SCROLL_STEP, behavior: reduceMotion ? 'auto' : 'smooth' });
     }
 
+    // Arrow keys, Home and End move focus between the tabs without activating them, because activating a tab loads
+    // another page (or saves the Questions form first). Only the selected tab is in the Tab order, as the tabs
+    // pattern expects; Tab then moves on to the tab's panel.
+    function initialiseTabKeyboard(scroller) {
+        var tabs = Array.from(scroller.querySelectorAll('[role="tab"]'));
+
+        if (tabs.length === 0) {
+            return;
+        }
+
+        var selectedIndex = tabs.findIndex(function (tab) {
+            return tab.getAttribute('aria-selected') === 'true';
+        });
+        var tabStop = Math.max(selectedIndex, 0);
+
+        tabs.forEach(function (tab, index) {
+            tab.tabIndex = index === tabStop ? 0 : -1;
+        });
+
+        scroller.addEventListener('keydown', function (event) {
+            var current = tabs.indexOf(event.target);
+            var target = -1;
+
+            if (current === -1 || event.altKey || event.ctrlKey || event.metaKey) {
+                return;
+            }
+
+            if (event.key === 'ArrowRight') {
+                target = (current + 1) % tabs.length;
+            } else if (event.key === 'ArrowLeft') {
+                target = (current - 1 + tabs.length) % tabs.length;
+            } else if (event.key === 'Home') {
+                target = 0;
+            } else if (event.key === 'End') {
+                target = tabs.length - 1;
+            }
+
+            if (target === -1) {
+                return;
+            }
+
+            event.preventDefault();
+            tabs[current].tabIndex = -1;
+            tabs[target].tabIndex = 0;
+            tabs[target].focus();
+        });
+    }
+
     function initialiseTabCarousel(carousel) {
         var scroller = carousel.querySelector('.app-tab-carousel__scroll');
         var leftButton = carousel.querySelector('[data-tab-scroll="left"]');
@@ -42,6 +90,8 @@
         if (!scroller) {
             return;
         }
+
+        initialiseTabKeyboard(scroller);
 
         var wasOverflowing = false;
 

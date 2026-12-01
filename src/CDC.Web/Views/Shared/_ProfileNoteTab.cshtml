@@ -3,12 +3,12 @@
 @* A tab of a profile section that edits notes: the tab strip, then the messages about what the user last did, then the
    editor of each kind of note the tab holds. The region is reloaded in place by the pagination links inside it. *@
 @{
-    var tabsModel = Model.BuildTabs();
+    var tabsModel = Model.BuildTabs(panelId: Model.PanelId);
     var notified = Model.Editors.FirstOrDefault(editor => editor.ActionMessage is not null);
 }
 <div class="govuk-tabs app-tab-carousel">
     <partial name="_ProfileSectionTabs" model="tabsModel" />
-    <div class="govuk-tabs__panel" id="@Model.PanelId" data-app-paged-region>
+    <div class="govuk-tabs__panel" id="@Model.PanelId" role="tabpanel" aria-labelledby="@tabsModel.ActiveTabId" data-app-paged-region>
         @if (Model.HasNoVersion)
         {
             <div class="govuk-inset-text">This profile has no current version to browse.</div>

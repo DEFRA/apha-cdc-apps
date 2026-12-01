@@ -1,5 +1,7 @@
-@model CDC.Web.Models.ProfileSectionTabsViewModel
-@* Each tab is its own page, so this only lists them; the active one is highlighted. When SubmitUrl is set
+@using CDC.Web.Models
+@model ProfileSectionTabsViewModel
+@* Each tab is its own page, so this only lists them; the active one is highlighted and exposed as the selected tab
+   (role="tab" on both links and buttons, so it is announced the same whichever tab is active). When SubmitUrl is set
    (the Questions page) a tab posts there so the page can save its answers first, as legacy tabStrip_TabClick did. *@
 <h2 class="govuk-tabs__title">Contents</h2>
 <div class="app-tab-carousel__nav">
@@ -17,17 +19,18 @@
     </button>
 </div>
 <div class="app-tab-carousel__scroll">
-    <ul class="govuk-tabs__list">
+    <ul class="govuk-tabs__list" role="tablist" aria-label="Profile section">
         @foreach (var tab in Model.Tabs)
         {
-            <li class="govuk-tabs__list-item @(tab.IsActive ? "govuk-tabs__list-item--selected" : string.Empty)">
+            var controls = tab.IsActive ? Model.PanelId : null;
+            <li class="govuk-tabs__list-item @(tab.IsActive ? "govuk-tabs__list-item--selected" : string.Empty)" role="presentation">
                 @if (Model.SubmitUrl is null)
                 {
-                    <a class="govuk-tabs__tab" href="@tab.Url" aria-current="@(tab.IsActive ? "page" : null)">@tab.Text</a>
+                    <a class="govuk-tabs__tab" href="@tab.Url" id="@ProfileSectionTabsViewModel.TabId(tab.Tab)" role="tab" aria-selected="@(tab.IsActive ? "true" : "false")" aria-controls="@controls">@tab.Text</a>
                 }
                 else
                 {
-                    <button type="submit" class="govuk-tabs__tab app-tab-button" name="tab" value="@tab.Tab" formaction="@Model.SubmitUrl" aria-current="@(tab.IsActive ? "page" : null)">@tab.Text</button>
+                    <button type="submit" class="govuk-tabs__tab app-tab-button" id="@ProfileSectionTabsViewModel.TabId(tab.Tab)" role="tab" aria-selected="@(tab.IsActive ? "true" : "false")" aria-controls="@controls" name="tab" value="@tab.Tab" formaction="@Model.SubmitUrl">@tab.Text</button>
                 }
             </li>
         }

@@ -33,4 +33,14 @@ public sealed record ProfileSectionTabItem(ProfileSectionTab Tab, string Text, s
 /// <param name="Tabs">The visible tabs, in order.</param>
 /// <param name="SubmitUrl">When set, each tab is a submit button posting to this URL with the tab's name, so the
 /// page can save its edits before navigating (legacy Questions page); otherwise each tab is a plain link.</param>
-public sealed record ProfileSectionTabsViewModel(IReadOnlyList<ProfileSectionTabItem> Tabs, string? SubmitUrl = null);
+/// <param name="PanelId">The id of the panel holding the active tab's content, which the active tab controls.</param>
+public sealed record ProfileSectionTabsViewModel(IReadOnlyList<ProfileSectionTabItem> Tabs, string? SubmitUrl = null, string? PanelId = null)
+{
+    /// <summary>Gets the element id of a tab, so the panel can be labelled by the tab that is active.</summary>
+    /// <param name="tab">The tab.</param>
+    /// <returns>The element id.</returns>
+    public static string TabId(ProfileSectionTab tab) => $"profile-section-tab-{tab.ToString().ToLowerInvariant()}";
+
+    /// <summary>Gets the element id of the active tab, or <see langword="null"/> when no tab is active.</summary>
+    public string? ActiveTabId => Tabs.FirstOrDefault(item => item.IsActive) is { } active ? TabId(active.Tab) : null;
+}
