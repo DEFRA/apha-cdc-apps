@@ -301,7 +301,7 @@ public class SessionTimeoutIntegrationTests : IClassFixture<CdcWebTestFactory>
 
         var html = await client.GetStringAsync("/Landing/Internal");
 
-        Assert.Matches(@"<a class=""govuk-button[^>]*role=""button""[^>]*href=""/Session/SignInAgain[^""]*"">Sign in again</a>", html);
+        Assert.Matches(@"<a class=""govuk-button[^>]*href=""/Session/SignInAgain[^""]*"">Sign in again</a>", html);
     }
 
     // A page that answers a form post cannot be asked for again with a plain request, so there is nothing to return the user to.

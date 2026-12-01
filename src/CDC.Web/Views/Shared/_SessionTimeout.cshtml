@@ -36,6 +36,5 @@
     <p class="govuk-body" id="session-expired-description">Your session has expired. Sign in again to continue.</p>
     @* A link, not a form: a form's redirect to the identity provider is held to the Content-Security-Policy form-action list at
        every hop, so the browser can silently refuse it, whereas following a link is not. *@
-    <a class="govuk-button govuk-!-margin-bottom-0" role="button" draggable="false" data-module="govuk-button"
-       href="@Url.Action("SignInAgain", "Session", new { returnUrl })">Sign in again</a>
+    <a class="govuk-button govuk-!-margin-bottom-0" href="@Url.Action("SignInAgain", "Session", new { returnUrl })">Sign in again</a>
 </dialog>
