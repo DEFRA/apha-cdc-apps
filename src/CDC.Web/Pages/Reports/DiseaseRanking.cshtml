@@ -57,9 +57,12 @@
 {
     <form method="post" asp-page-handler="Scored" novalidate>
         <div class="govuk-form-group @(scoredError is null ? null : "govuk-form-group--error")">
-            <label class="govuk-label" for="scored-report" id="scored-report-hint">
+            <label class="govuk-label" for="scored-report">
                 Please select which disease ranking report and scored RFI graphs you would like to view.
             </label>
+            <div id="scored-report-hint" class="govuk-hint">
+                Selecting a report downloads it as a PDF straight away. You do not need to press a button.
+            </div>
             @if (scoredError is not null)
             {
                 <p id="scored-report-error" class="govuk-error-message">
@@ -67,7 +70,7 @@
                 </p>
             }
             <div class="app-select-with-actions">
-                <select class="govuk-select @(scoredError is null ? null : "govuk-select--error")" id="scored-report" name="ScoredReportKey"
+                <select class="govuk-select @(scoredError is null ? null : "govuk-select--error")" id="scored-report" name="ScoredReportKey" data-auto-submit
                         aria-describedby="scored-report-hint@(scoredError is null ? null : " scored-report-error")">
                     <option value="">--Select Disease Ranking Report--</option>
                     @foreach (var option in Model.Options)
@@ -75,8 +78,8 @@
                         <option value="@option.Key" selected="@(option.Key == Model.ScoredReportKey)">@option.Label</option>
                     }
                 </select>
-                <button type="submit" class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button">Download PDF<span class="govuk-visually-hidden"> of scored RFI graphs</span></button>
-                <a class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0"
+                <noscript><button type="submit" class="govuk-button govuk-!-margin-bottom-0">Download PDF<span class="govuk-visually-hidden"> of scored RFI graphs</span></button></noscript>
+                <a class="govuk-button govuk-!-margin-bottom-0"
                    asp-page="/DiseaseRanking/EditFilters">Edit Filters<span class="govuk-visually-hidden"> for scored RFI graphs</span></a>
             </div>
         </div>
@@ -84,9 +87,12 @@
 
     <form method="post" asp-page-handler="Ranked" novalidate>
         <div class="govuk-form-group @(rankedError is null ? null : "govuk-form-group--error")">
-            <label class="govuk-label" for="ranked-report" id="ranked-report-hint">
+            <label class="govuk-label" for="ranked-report">
                 Please select which disease ranking report with ranked RFI graphs you would like to view.
             </label>
+            <div id="ranked-report-hint" class="govuk-hint">
+                Selecting a report downloads it as a PDF straight away. You do not need to press a button.
+            </div>
             @if (rankedError is not null)
             {
                 <p id="ranked-report-error" class="govuk-error-message">
@@ -94,7 +100,7 @@
                 </p>
             }
             <div class="app-select-with-actions">
-                <select class="govuk-select @(rankedError is null ? null : "govuk-select--error")" id="ranked-report" name="RankedReportKey"
+                <select class="govuk-select @(rankedError is null ? null : "govuk-select--error")" id="ranked-report" name="RankedReportKey" data-auto-submit
                         aria-describedby="ranked-report-hint@(rankedError is null ? null : " ranked-report-error")">
                     <option value="">--Select Disease Ranking Report--</option>
                     @foreach (var option in Model.Options)
@@ -102,10 +108,14 @@
                         <option value="@option.Key" selected="@(option.Key == Model.RankedReportKey)">@option.Label</option>
                     }
                 </select>
-                <button type="submit" class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button">Download PDF<span class="govuk-visually-hidden"> of ranked RFI graphs</span></button>
-                <a class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0"
+                <noscript><button type="submit" class="govuk-button govuk-!-margin-bottom-0">Download PDF<span class="govuk-visually-hidden"> of ranked RFI graphs</span></button></noscript>
+                <a class="govuk-button govuk-!-margin-bottom-0"
                    asp-page="/DiseaseRanking/EditFilters">Edit Filters<span class="govuk-visually-hidden"> for ranked RFI graphs</span></a>
             </div>
         </div>
     </form>
+}
+
+@section Scripts {
+    <script src="~/js/auto-submit-select.js" asp-append-version="true"></script>
 }
