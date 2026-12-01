@@ -144,6 +144,7 @@ public sealed partial class CidmOpenIdConnectEvents : OpenIdConnectEvents
         }
 
         context.HandleResponse();
+        ContentSecurityPolicyFormAction.AllowRedirectChain(context.HttpContext);
         context.Response.ContentType = "text/html; charset=utf-8";
         await context.Response.WriteAsync(CidmSignOutFormWriter.WriteForm(
             endSessionEndpoint,
