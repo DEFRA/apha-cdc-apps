@@ -73,10 +73,10 @@
             <thead class="govuk-table__head">
                 <tr class="govuk-table__row">
                     <th scope="col" class="govuk-table__header app-sortable-header" aria-sort="@Model.GetAriaSort(ProfileNoteEditor.ReferenceSortColumn)">
-                        <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(ProfileNoteEditor.ReferenceSortColumn)">@Model.NoteTypeName</a>
+                        <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(ProfileNoteEditor.ReferenceSortColumn)">@Model.NoteTypeName<span class="govuk-visually-hidden">@SortAnnouncement.For(Model.GetAriaSort(ProfileNoteEditor.ReferenceSortColumn))</span></a>
                     </th>
                     <th scope="col" class="govuk-table__header app-sortable-header" aria-sort="@Model.GetAriaSort(ProfileNoteEditor.QuestionReferenceSortColumn)">
-                        <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(ProfileNoteEditor.QuestionReferenceSortColumn)">Question reference</a>
+                        <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(ProfileNoteEditor.QuestionReferenceSortColumn)">Question reference<span class="govuk-visually-hidden">@SortAnnouncement.For(Model.GetAriaSort(ProfileNoteEditor.QuestionReferenceSortColumn))</span></a>
                     </th>
                     @if (Model.CanEdit)
                     {

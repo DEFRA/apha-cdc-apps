@@ -148,6 +148,9 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
     /// <summary>Gets a value indicating whether the add/edit form (role, names) is shown.</summary>
     public bool ShowForm { get; private set; }
 
+    /// <summary>Gets the non-blocking warning shown when the looked-up username is not yet in the system.</summary>
+    public string? LookupWarning { get; private set; }
+
     /// <summary>Gets the per-field validation errors, keyed by the field's element id.</summary>
     public IReadOnlyDictionary<string, string> FieldErrors { get; private set; } = new Dictionary<string, string>();
 
@@ -204,7 +207,7 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
 
         if (userName.Length == 0)
         {
-            FieldErrors = new Dictionary<string, string> { [UserNameField] = "Please enter a username" };
+            FieldErrors = new Dictionary<string, string> { [UserNameField] = "Enter a username." };
             return Page();
         }
 
@@ -239,15 +242,16 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
                 FieldErrors = new Dictionary<string, string> { [UserNameField] = "SSO users cannot be given global access rights." };
                 break;
 
-            case GlobalUserLookupOutcome.NotFound:
-                FieldErrors = new Dictionary<string, string> { [UserNameField] = "The user is not currently in the profiles system." };
-                break;
-
             case GlobalUserLookupOutcome.InvalidFormat:
                 FieldErrors = new Dictionary<string, string> { [UserNameField] = "Enter a username in the format Domain\\UserId." };
                 break;
 
             default:
+                if (result.Outcome is GlobalUserLookupOutcome.NewUser or GlobalUserLookupOutcome.NotFound)
+                {
+                    LookupWarning = "The user is not currently in the profiles system.";
+                }
+
                 IsNewUser = true;
                 IsExistingUser = result.Outcome == GlobalUserLookupOutcome.ExistingUser;
                 UserId = result.Id;
@@ -414,7 +418,7 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
 
         if (Role is not (GlobalUserRole.ProfileEditor or GlobalUserRole.PolicyProfileUser))
         {
-            errors["Role"] = "Please select a valid role";
+            errors["Role"] = "Select a role.";
         }
         else if (IsEditingSelf && Role != GlobalUserRole.ProfileEditor)
         {
@@ -423,7 +427,7 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
 
         if (string.IsNullOrWhiteSpace(FullName))
         {
-            errors["FullName"] = "Please enter a full name";
+            errors["FullName"] = "Enter a full name.";
         }
         else if (FullName.Trim().Length > NameMaxLength)
         {
@@ -432,7 +436,7 @@ public class GlobalUsersModel : BreadcrumbPageModelBase
 
         if (string.IsNullOrWhiteSpace(Organisation))
         {
-            errors["Organisation"] = "Please enter an organisation";
+            errors["Organisation"] = "Enter an organisation.";
         }
         else if (Organisation.Trim().Length > NameMaxLength)
         {

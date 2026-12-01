@@ -82,7 +82,7 @@ describe('search-filters', () => {
     expect(window.location.search).toBe('?DisplayPublished=true&SelectedLetter=B');
   });
 
-  it('disables the auto-refresh controls and marks the results as busy while the request is in flight', async () => {
+  it('keeps the auto-refresh controls enabled and marks the results as busy while the request is in flight', async () => {
     let resolveFetch;
     vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => { resolveFetch = resolve; })));
 
@@ -90,8 +90,8 @@ describe('search-filters', () => {
     toggle(displayPublished);
 
     await vi.waitFor(() => expect(results.getAttribute('aria-busy')).toBe('true'));
-    expect(displayPublished.disabled).toBe(true);
-    expect(displayDraft.disabled).toBe(true);
+    expect(displayPublished.disabled).toBe(false);
+    expect(displayDraft.disabled).toBe(false);
 
     resolveFetch({ ok: true, text: () => Promise.resolve('<p>Done</p>') });
     await vi.waitFor(() => expect(results.hasAttribute('aria-busy')).toBe(false));

@@ -10,7 +10,7 @@
     void SortableHeader(ReferenceValueSortColumn column, string text)
     {
         <th scope="col" class="govuk-table__header app-sortable-header" aria-sort="@Model.GetAriaSort(column)">
-            <a class="govuk-link govuk-link--no-visited-state app-sort-link" id="sort-@column" href="@Model.BuildSortUrl(column)" data-app-region-link>@text</a>
+            <a class="govuk-link govuk-link--no-visited-state app-sort-link" id="sort-@column" href="@Model.BuildSortUrl(column)" data-app-region-link>@text<span class="govuk-visually-hidden">@SortAnnouncement.For(Model.GetAriaSort(column))</span></a>
         </th>
     }
 }

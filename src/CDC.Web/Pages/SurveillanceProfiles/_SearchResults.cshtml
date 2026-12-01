@@ -64,17 +64,18 @@
                 </div>
 
                 <div class="app-profile-list">
+                    <span id="a11y-for" hidden>for</span>
                     @foreach (var profile in Model.PagedResults)
                     {
                         var scenarioSections = Model.GetScenarioSections(profile);
 
                         <div class="app-profile-card govuk-!-margin-bottom-3">
                             <div class="app-profile-card__header">
-                                <h3 class="govuk-heading-s govuk-!-margin-bottom-0">@CDC.Web.Infrastructure.ProfileTitleHtmlFormatter.Format(profile.Title)</h3>
+                                <h3 class="govuk-heading-s govuk-!-margin-bottom-0" id="profile-title-@profile.Id">@CDC.Web.Infrastructure.ProfileTitleHtmlFormatter.Format(profile.Title)</h3>
                                 <p class="govuk-body govuk-!-margin-bottom-0">
                                     @if (canEditProfile)
                                     {
-                                        <a class="govuk-link" asp-page="/SurveillanceProfiles/EditProfileTitle" asp-route-profileId="@profile.Id">Edit Title</a>
+                                        <a class="govuk-link" id="edit-title-@profile.Id" aria-labelledby="edit-title-@profile.Id a11y-for profile-title-@profile.Id" asp-page="/SurveillanceProfiles/EditProfileTitle" asp-route-profileId="@profile.Id">Edit Title</a>
                                     }
                                     @* With scenarios shown, Manage and Contributions are offered per scenario below, not here. *@
                                     @if (!Model.DisplayScenarios)

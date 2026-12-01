@@ -3,7 +3,7 @@
 @using CDC.Web.Pages.SurveillanceProfiles
 @using Microsoft.AspNetCore.Mvc.Rendering
 @{
-    var pageTitle = Model.Profile is not null ? $"Manage profile: {Model.Profile.ProfileTitle}" : "Manage profile";
+    var pageTitle = Model.Profile is not null ? $"Manage profile: {CDC.Web.Infrastructure.ProfileTitleHtmlFormatter.ToPlainText(Model.Profile.ProfileTitle)}" : "Manage profile";
     ViewData["Title"] = Model.InvalidReasons.Count > 0 ? $"Error: {pageTitle}" : pageTitle;
 }
 

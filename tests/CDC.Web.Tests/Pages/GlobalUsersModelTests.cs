@@ -275,15 +275,15 @@ public class GlobalUsersModelTests
     }
 
     [Fact]
-    public async Task OnPostLookupUser_ShowsNotInProfilesSystemError_WhenTheDirectoryHasNoMatch()
+    public async Task OnPostLookupUser_ShowsNotInProfilesSystemWarning_WhenTheDirectoryHasNoMatch()
     {
         var model = CreatePageModel(NewUserApi(), graph: new FakeGraphClient { User = null });
         model.UserName = @"DEFRA\newuser";
 
         await model.OnPostLookupUserAsync(CancellationToken.None);
 
-        Assert.True(model.ShowLookup);
-        Assert.Equal("The user is not currently in the profiles system.", model.FieldErrors["UserName"]);
+        Assert.True(model.ShowForm);
+        Assert.Equal("The user is not currently in the profiles system.", model.LookupWarning);
     }
 
     [Fact]
@@ -501,18 +501,18 @@ public class GlobalUsersModelTests
     }
 
     [Fact]
-    public async Task Lookup_ShowsNotInProfilesSystemError_WhenUserNotFound()
+    public async Task Lookup_ShowsNotInProfilesSystemWarning_WhenUserNotFound()
     {
         var model = CreatePageModel(new FakeGlobalUsersApiService
         {
-            Lookup = new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.NotFound }
+            Lookup = new GlobalUserLookupResult { Outcome = GlobalUserLookupOutcome.NewUser }
         });
         model.UserName = @"DEFRA\new";
 
         await model.OnPostLookupUserAsync(CancellationToken.None);
 
-        Assert.False(model.ShowForm);
-        Assert.Equal("The user is not currently in the profiles system.", model.FieldErrors["UserName"]);
+        Assert.True(model.ShowForm);
+        Assert.Equal("The user is not currently in the profiles system.", model.LookupWarning);
     }
 
     [Fact]

@@ -41,16 +41,16 @@
                     <thead class="govuk-table__head">
                         <tr class="govuk-table__row">
                             <th scope="col" class="govuk-table__header app-sortable-header" aria-sort="@Model.GetAriaSort(EditProfileContributionsModel.UserNameSortColumn)">
-                                <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(EditProfileContributionsModel.UserNameSortColumn)">Username</a>
+                                <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(EditProfileContributionsModel.UserNameSortColumn)">Username<span class="govuk-visually-hidden">@SortAnnouncement.For(Model.GetAriaSort(EditProfileContributionsModel.UserNameSortColumn))</span></a>
                             </th>
                             <th scope="col" class="govuk-table__header app-sortable-header" aria-sort="@Model.GetAriaSort(EditProfileContributionsModel.FullNameSortColumn)">
-                                <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(EditProfileContributionsModel.FullNameSortColumn)">Full name</a>
+                                <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(EditProfileContributionsModel.FullNameSortColumn)">Full name<span class="govuk-visually-hidden">@SortAnnouncement.For(Model.GetAriaSort(EditProfileContributionsModel.FullNameSortColumn))</span></a>
                             </th>
                             <th scope="col" class="govuk-table__header app-sortable-header" aria-sort="@Model.GetAriaSort(EditProfileContributionsModel.OrganisationSortColumn)">
-                                <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(EditProfileContributionsModel.OrganisationSortColumn)">Organisation</a>
+                                <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(EditProfileContributionsModel.OrganisationSortColumn)">Organisation<span class="govuk-visually-hidden">@SortAnnouncement.For(Model.GetAriaSort(EditProfileContributionsModel.OrganisationSortColumn))</span></a>
                             </th>
                             <th scope="col" class="govuk-table__header app-sortable-header" aria-sort="@Model.GetAriaSort(EditProfileContributionsModel.ContributionDateSortColumn)">
-                                <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(EditProfileContributionsModel.ContributionDateSortColumn)">Contribution date and time</a>
+                                <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl(EditProfileContributionsModel.ContributionDateSortColumn)">Contribution date and time<span class="govuk-visually-hidden">@SortAnnouncement.For(Model.GetAriaSort(EditProfileContributionsModel.ContributionDateSortColumn))</span></a>
                             </th>
                         </tr>
                     </thead>

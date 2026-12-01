@@ -112,6 +112,19 @@ public class SurveillanceProfilesSearchModel : PageModel
     [BindProperty(SupportsGet = true)]
     public bool SearchForAllWords { get; set; }
 
+    /// <summary>Gets or sets the selected "Search for" radio value ("exact" or "all"); setting it updates both mode flags.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string SearchFor
+    {
+        get => SearchForType == SearchForType.AllWords ? "all" : "exact";
+        set
+        {
+            var all = string.Equals(value, "all", StringComparison.OrdinalIgnoreCase);
+            SearchForAllWords = all;
+            SearchForExactPhrase = !all;
+        }
+    }
+
     /// <summary>Gets the single search mode the two mutually exclusive "Search for" checkboxes
     /// resolve to. The legacy page used a radio group, so exactly one mode was always active and
     /// "this exact word or phrase" took precedence; this mirrors that for any querystring that

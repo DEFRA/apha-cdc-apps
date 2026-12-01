@@ -1438,6 +1438,9 @@ hr.govuk-section-break.app-audit-trail-details-separator {
   overflow: hidden;
   opacity: 1;
   transition: max-height .3s ease, opacity .2s ease;
+  /* Room for radio/checkbox focus rings that extend past the content box and would be clipped. */
+  padding: 10px;
+  margin: -10px;
 }
 
 .app-filters__content[hidden] {
@@ -1505,6 +1508,13 @@ hr.govuk-section-break.app-audit-trail-details-separator {
   display: flex;
   align-items: center;
   padding: 10px 0;
+}
+
+/* No govuk-link class, so it gets no GOV.UK focus style by default. A yellow outline keeps the
+   white icon legible, which a yellow fill would not. */
+.app-header__help-link:focus {
+  outline: 3px solid var(--govuk-focus-colour, #fd0);
+  outline-offset: 0;
 }
 
 /* View species data detail page: left-hand list of fixed sections (Animal identification,
@@ -1834,6 +1844,13 @@ hr.govuk-section-break.app-audit-trail-details-separator {
   border-left: 1px solid #b1b4b6;
 }
 
+/* On white, yellow alone is 1.1:1, so a solid black outline provides the 3:1 (SC 1.4.11). */
+.app-header__menu-panel .app-menu-panel__link:focus {
+  outline: 3px solid #0b0c0c;
+  outline-offset: 0;
+  box-shadow: none;
+}
+
 /* Logo + signed-in details, sharing one row */
 .app-banner-row {
   display: flex;
@@ -1863,10 +1880,12 @@ hr.govuk-section-break.app-audit-trail-details-separator {
   display: inline-flex;
 }
 
+/* Sits on white, where yellow alone is 1.1:1, so a solid black outline provides the 3:1 (SC 1.4.11). */
 .app-banner-row__logo-link:focus {
-  outline: 3px solid transparent;
+  outline: 3px solid #0b0c0c;
+  outline-offset: 0;
   background-color: #ffdd00;
-  box-shadow: 0 -2px #ffdd00, 0 4px #0b0c0c;
+  box-shadow: none;
 }
 
 /* Reusable tooltip. Shown on hover and on keyboard focus; dismissed with Escape via

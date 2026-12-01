@@ -74,10 +74,8 @@
         const token = ++requestToken;
         const url = buildSearchUrl($form);
 
+        // Controls stay enabled: disabling a focused checkbox drops focus, so screen readers never announce its state.
         $results.setAttribute('aria-busy', 'true');
-        $autoRefreshControls.forEach(function ($control) {
-            $control.disabled = true;
-        });
 
         try {
             const response = await fetch(url.href, {
@@ -117,9 +115,6 @@
         } finally {
             if (token === requestToken) {
                 $results.removeAttribute('aria-busy');
-                $autoRefreshControls.forEach(function ($control) {
-                    $control.disabled = false;
-                });
             }
         }
     }

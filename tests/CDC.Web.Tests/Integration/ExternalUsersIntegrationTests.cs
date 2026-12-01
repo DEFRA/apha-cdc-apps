@@ -41,9 +41,9 @@ public class ExternalUsersIntegrationTests
 
         var body = await client.GetStringAsync("/UserAdmin/ExternalUsers");
 
-        var fullNameHeader = body.IndexOf(">Full name</a>", StringComparison.Ordinal);
-        var emailHeader = body.IndexOf(">Email</a>", StringComparison.Ordinal);
-        var organisationHeader = body.IndexOf(">Organisation</a>", StringComparison.Ordinal);
+        var fullNameHeader = body.IndexOf(">Full name<span", StringComparison.Ordinal);
+        var emailHeader = body.IndexOf(">Email<span", StringComparison.Ordinal);
+        var organisationHeader = body.IndexOf(">Organisation<span", StringComparison.Ordinal);
         Assert.True(fullNameHeader >= 0 && fullNameHeader < emailHeader && emailHeader < organisationHeader, "The Email header is not between Full name and Organisation.");
         Assert.Contains("SortColumn=EmailAddress", body, StringComparison.Ordinal);
 
