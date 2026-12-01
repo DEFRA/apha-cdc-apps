@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../src/CDC.Web/wwwroot/js/date-picker.js';
 
 const { DatePicker } = window;
@@ -126,21 +126,21 @@ describe('date-picker icon', () => {
   it('names the button after the box it is for, so it is clear to a screen reader', () => {
     const { toggle, calendar } = single({ label: 'Next author review:', id: 'review' });
 
-    expect(toggle.textContent).toBe('Choose date for Next author review');
+    expect(toggle.getAttribute('aria-label')).toBe('Choose date for Next author review');
     expect(calendar.getAttribute('aria-label')).toBe('Choose date for Next author review');
   });
 
   it('uses the name the page gives it', () => {
     const { toggle } = single({ attributes: 'data-date-picker-label="Choose from date"' });
 
-    expect(toggle.textContent).toBe('Choose from date');
+    expect(toggle.getAttribute('aria-label')).toBe('Choose from date');
   });
 
   it('is named simply "Choose date" when the box has no label', () => {
     document.body.innerHTML = '<input id="loose" type="text" data-module="app-date-picker">';
     DatePicker.init();
 
-    expect(document.querySelector('.app-date-picker__toggle').textContent).toBe('Choose date');
+    expect(document.querySelector('.app-date-picker__toggle').getAttribute('aria-label')).toBe('Choose date');
   });
 
   it('is set up once however often it is asked', () => {
@@ -168,7 +168,7 @@ describe('date-picker icon', () => {
 
     await import('../../src/CDC.Web/wwwroot/js/date-picker.js');
 
-    expect(document.querySelector('#late').parentElement.querySelector('.app-date-picker__toggle').textContent).toBe('Choose date for When');
+    expect(document.querySelector('#late').parentElement.querySelector('.app-date-picker__toggle').getAttribute('aria-label')).toBe('Choose date for When');
   });
 });
 
@@ -397,7 +397,7 @@ describe('date-picker closing', () => {
 });
 
 describe('date-picker choosing a date', () => {
-  it('writes the chosen day into the box, as typing it would, closes and returns to the box', () => {
+  it('writes the chosen day into the box, as typing it would, closes and returns to the icon that opened it', () => {
     const picker = single({ value: '1 February 2027' });
     const events = [];
 
@@ -409,7 +409,39 @@ describe('date-picker choosing a date', () => {
     expect(picker.input.value).toBe('14 February 2027');
     expect(events).toEqual(['input', 'change']);
     expect(picker.calendar.hidden).toBe(true);
+    expect(document.activeElement).toBe(picker.toggle);
+  });
+
+  it('returns to the box when the grid was opened by clicking the box', () => {
+    const picker = single();
+
+    picker.input.focus();
+    picker.input.click();
+    picker.day('2026-10-09').click();
+
     expect(document.activeElement).toBe(picker.input);
+  });
+
+  it('returns to the box when the grid was opened with the Down arrow in the box', () => {
+    const picker = single();
+
+    picker.input.focus();
+    press(picker.input, 'ArrowDown');
+    picker.day('2026-10-09').click();
+
+    expect(document.activeElement).toBe(picker.input);
+  });
+
+  it('keeps naming the icon, with its state, after a date has been chosen', () => {
+    const picker = single({ label: 'Next author review:', id: 'review' });
+
+    picker.toggle.click();
+    picker.day('2026-10-09').click();
+
+    expect(picker.toggle.getAttribute('aria-label')).toBe('Choose date for Next author review');
+    expect(picker.toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(picker.toggle.hidden).toBe(false);
+    expect(picker.toggle.querySelector('.govuk-visually-hidden')).toBeNull();
   });
 
   it('writes the date in the format the page gives it', () => {
@@ -688,7 +720,7 @@ describe('date-picker with a GOV.UK date input', () => {
     expect(root.classList.contains('app-date-picker--parts')).toBe(true);
     expect(toggle.parentElement.classList.contains('govuk-date-input__item')).toBe(true);
     expect(toggle.parentElement.previousElementSibling.querySelector('input').id).toBe('field_1_year');
-    expect(toggle.textContent).toBe('Choose date for Date of onset');
+    expect(toggle.getAttribute('aria-label')).toBe('Choose date for Date of onset');
     expect(calendar.parentElement).toBe(root);
     expect(calendar.hidden).toBe(true);
   });
@@ -696,7 +728,7 @@ describe('date-picker with a GOV.UK date input', () => {
   it('is named after the legend when the page does not name it', () => {
     const { toggle } = dateInput({ attributes: '' });
 
-    expect(toggle.textContent).toBe('Choose date for Date of onset');
+    expect(toggle.getAttribute('aria-label')).toBe('Choose date for Date of onset');
   });
 
   it('opens from the icon only, so the boxes stay free for typing', () => {

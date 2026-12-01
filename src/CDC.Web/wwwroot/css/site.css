@@ -1863,21 +1863,30 @@ hr.govuk-section-break.app-audit-trail-details-separator {
 }
 
 .app-banner-row__logo {
-  height: 30px;
-  width: auto;
+  /* 320px is the width of the logo at its 30px height, so it keeps its proportions but never exceeds the row at narrow widths or high zoom (SC 1.4.10). */
+  width: 320px;
+  max-width: 100%;
+  height: auto;
   /* Shows the logo, green bar included, in black: its background is transparent. */
   filter: brightness(0);
 }
 
 .app-banner-row__account {
   margin: 0;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 40.0625em) {
+  .app-banner-row__account {
+    white-space: nowrap;
+  }
 }
 
 /* govuk-frontend only styles focus on its own link classes, so the logo link needs the
    GOV.UK focus indicator applied explicitly. */
 .app-banner-row__logo-link {
   display: inline-flex;
+  max-width: 100%;
 }
 
 /* Sits on white, where yellow alone is 1.1:1, so a solid black outline provides the 3:1 (SC 1.4.11). */
@@ -1894,6 +1903,7 @@ hr.govuk-section-break.app-audit-trail-details-separator {
 .app-tooltip {
   position: relative;
   display: inline-flex;
+  max-width: 100%;
 }
 
 .app-tooltip__content {
@@ -1907,6 +1917,7 @@ hr.govuk-section-break.app-audit-trail-details-separator {
   box-sizing: border-box;
   width: max-content;
   max-width: min(680px, calc(100vw - 30px));
+  overflow-wrap: anywhere;
   padding: 10px 15px;
   background-color: #ffffff;
   border: 1px solid #0b0c0c;
