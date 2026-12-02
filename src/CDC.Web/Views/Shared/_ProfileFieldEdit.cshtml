@@ -78,7 +78,7 @@
             {
                 <h3 class="govuk-heading-s govuk-!-margin-bottom-1" id="@(inputName)-label">@Model.Label</h3>
             }
-            <section class="govuk-body-s app-readonly-long-text" aria-labelledby="@(hasLabel ? $"{inputName}-label" : null)" aria-label="@(hasLabel ? null : Model.LabelFallback)">@Html.Raw(StoredRichTextHtml.Sanitize(Model.ValueDisplay))</section>
+            <section class="govuk-body-s app-readonly-long-text" aria-labelledby="@(hasLabel ? $"{inputName}-label" : null)" aria-label="@(hasLabel ? null : Model.LabelFallback)">@Html.Raw(Model.ValueDisplay)</section>
         </div>
     }
     else
