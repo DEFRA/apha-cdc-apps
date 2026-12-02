@@ -24,31 +24,13 @@ public static class StoredRichTextHtml
     /// <param name="html">The stored text; plain text and HTML are both accepted.</param>
     /// <returns>HTML safe to write to a page unescaped, or an empty string when <paramref name="html"/> is blank.</returns>
     public static string Sanitize(string? html) =>
-        string.IsNullOrWhiteSpace(html) ? string.Empty : CreateSanitizer().Sanitize(html);
+        string.IsNullOrWhiteSpace(html) ? string.Empty : new HtmlSanitizer(Options).Sanitize(html);
 
-    private static HtmlSanitizer CreateSanitizer()
+    private static readonly HtmlSanitizerOptions Options = new()
     {
-        var sanitizer = new HtmlSanitizer();
-        sanitizer.AllowedTags.Clear();
-        sanitizer.AllowedAttributes.Clear();
-        sanitizer.AllowedSchemes.Clear();
-        sanitizer.AllowedCssProperties.Clear();
-
-        foreach (var tag in AllowedTags)
-        {
-            sanitizer.AllowedTags.Add(tag);
-        }
-
-        foreach (var attribute in AllowedAttributes)
-        {
-            sanitizer.AllowedAttributes.Add(attribute);
-        }
-
-        foreach (var scheme in AllowedSchemes)
-        {
-            sanitizer.AllowedSchemes.Add(scheme);
-        }
-
-        return sanitizer;
-    }
+        AllowedTags = new HashSet<string>(AllowedTags, StringComparer.OrdinalIgnoreCase),
+        AllowedAttributes = new HashSet<string>(AllowedAttributes, StringComparer.OrdinalIgnoreCase),
+        AllowedSchemes = new HashSet<string>(AllowedSchemes, StringComparer.OrdinalIgnoreCase),
+        UriAttributes = new HashSet<string>(["href"], StringComparer.OrdinalIgnoreCase)
+    };
 }
