@@ -79,8 +79,8 @@ public sealed partial class InternalUserResolver(
         }
 
         // Standard OIDC 'name' claim (granted by the 'profile' scope) - used only as the FullName
-        // of a [dbo].[User] row created for a first-time user; ignored once a row is matched, since
-        // FullName then comes from that row instead.
+        // for a user with no matching [dbo].[User] row (legacy's "limited access" internal user);
+        // ignored once a row is matched, since FullName then comes from that row instead.
         var fullName = principal.FindFirst(ClaimTypes.Name)?.Value ?? principal.FindFirst("name")?.Value ?? string.Empty;
 
         var request = new ResolveInternalUserRequestDto
@@ -173,7 +173,7 @@ public sealed partial class InternalUserResolver(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Entra sign-in denied before calling CDC.Api: the token has no usable object id (oid) claim")]
     private partial void LogInternalSignInDeniedNoObjectId();
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Entra sign-in denied before calling CDC.Api (SsoUserIdInt={SsoUserIdInt}): the token has no onprem_samaccountname claim and the directory has no employee id - a cloud-only or guest account, or the optional claim is not configured on the app registration, so no user row can be matched or created")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Entra sign-in denied before calling CDC.Api (SsoUserIdInt={SsoUserIdInt}): the token has no onprem_samaccountname claim and the directory has no employee id - a cloud-only or guest account, or the optional claim is not configured on the app registration, so no user row can be matched")]
     private partial void LogInternalSignInDeniedNoAccountName(Guid ssoUserIdInt);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No usable employee id was found in the directory for Entra sign-in (SsoUserIdInt={SsoUserIdInt})")]
