@@ -53,7 +53,7 @@ else
                                 @* The legacy page showed a long answer in a fixed-height box that always scrolls; the text is sanitised by the page model.
                                    There is deliberately no tabindex: browsers make a scroller with nothing focusable inside it keyboard focusable themselves,
                                    and Sonar rule S6845 (a Major issue, which fails the quality gate) rejects tabindex on a non-interactive element. *@
-                                <section class="govuk-body-s app-readonly-long-text" aria-labelledby="@(string.IsNullOrEmpty(field.Label) ? null : labelId)">@Html.Raw(field.ValueDisplay)</section>
+                                <section class="govuk-body-s app-readonly-long-text" aria-labelledby="@(string.IsNullOrEmpty(field.Label) ? null : labelId)">@Html.Raw(CDC.Web.Infrastructure.StoredRichTextHtml.Sanitize(field.ValueDisplay))</section>
                             </div>
                         }
                         else if (string.IsNullOrEmpty(field.Label))
