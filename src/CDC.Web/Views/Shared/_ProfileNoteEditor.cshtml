@@ -89,7 +89,7 @@
                 @foreach (var row in Model.Rows)
                 {
                     <tr class="govuk-table__row">
-                        <td class="govuk-table__cell app-profile-note-table__text">@Html.Raw(row.TextHtml)</td>
+                        <td class="govuk-table__cell app-profile-note-table__text">@Html.Raw(CDC.Web.Infrastructure.StoredRichTextHtml.Sanitize(row.TextHtml))</td>
                         <td class="govuk-table__cell">@row.QuestionReferenceDisplay</td>
                         @if (Model.CanEdit)
                         {
@@ -167,7 +167,7 @@
                     {
                         <span class="govuk-label govuk-label--s">@Model.NoteTypeName</span>
                     }
-                    <div class="app-note-readonly">@Html.Raw(Model.PanelNoteHtml)</div>
+                    <div class="app-note-readonly">@Html.Raw(CDC.Web.Infrastructure.StoredRichTextHtml.Sanitize(Model.PanelNoteHtml))</div>
                 </div>
             }
 
