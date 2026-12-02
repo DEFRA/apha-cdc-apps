@@ -47,8 +47,9 @@ There is no journal table, so track what has been run here:
 | 0084-AddIsInternalIsExternalToUser.sql (run 0084, 0085 and 0086 together, in this order) | Y | | | |
 | 0085-MaintainIsInternalIsExternalInUserProcedures.sql (run before deploying the CDC.Api that sets `IsInternal` when a global user is added; needs 0082) | Y | | | |
 | 0086-BackfillIsInternalIsExternalOnUser.sql (one-time update of the users that exist) | Y | | | |
-| 0087-ListInternalUsersByIsInternal.sql (run before deploying the CDC.Api that lists Global users with `spgaInternalUser`; needs 0083 to 0086) | | | | |
+| 0087-ListInternalUsersByIsInternal.sql (optional: CDC.Api no longer calls `spgaInternalUser`; needs 0083 to 0086) | | | | |
 | 0088-SaveDirectoryDetailsOnEveryGlobalUserSave.sql (run before deploying the CDC.Api that requires the email address and object id when a global user is added or edited; needs 0084) | Y | | | |
+| 0089-BackfillIsInternalIsExternalFromLegacyUsers.sql (one-time update: flags the legacy users who have not signed in yet; run after 0084 to 0086) | | | | |
 
 The original 0057/0062/0063 scripts (`spgUserBySsoUserIdExt`, `spgUserBySsoUserIdInt`,
 `spgUserByUserName`) were deleted and the rest renumbered - those procedures were superseded by
@@ -97,11 +98,13 @@ role; an edit passes 0, which never clears the flag, and the legacy site passes 
 the one-time update of the users that exist: `IsInternal = 1` where `[SsoUserIdInt]` is not null and `IsExternal = 1` where `[SsoUserIdExt]`
 is not null. Until it has run the External users list is empty. The Global users list (`spgaInternalUser`) is unchanged and still lists the
 users with `[SsoUserIdInt]` set. An external user the legacy site registered (legacy `[SsoUserId]` set) is not flagged until they first sign in
-through CIDM.
+through CIDM (0089 flags those before they sign in).
 
-0087 changes `spgaInternalUser` to list the internal users: `[SsoUserIdInt]` set or `IsInternal = 1`. CDC.Api calls it again for Maintain
-global users, so a global user added there is listed straight away (the add sets `IsInternal`), and a user whose global role is revoked
-stays on the list with no role. The legacy `spgaGlobalUser` is not changed; CDC.Api still calls it for the Disease Reviews author list.
+0087 changes `spgaInternalUser` to list the internal users: `[SsoUserIdInt]` set or `IsInternal = 1`. CDC.Api no longer calls it:
+Maintain global users lists the users holding a global role (`spgaGlobalUser`), as legacy did, so a global user added there is listed
+straight away and a user whose global role is deleted (revoked) drops off the list. Nothing creates a role-less user row any more (a
+user with no row signs in with limited access), so there is no list of role-less users to maintain. 0087 does not need to be run for
+this; `spgaGlobalUser` is not changed and CDC.Api also calls it for the Disease Reviews author list.
 
 0088 re-creates `spiGlobalUser` so that Maintain global users writes the user's email address, directory (Entra ID) object id and `IsInternal`
 on every Add and every Edit, whether the user is a new row or an existing one. Before it only an Add that created a new row recorded the email
@@ -113,6 +116,14 @@ directory email address and object id on every save and passes `@IsInternal = 1`
 `spgUserByEmailAddress`, no script needed) and saves an Add against the one user record that already holds it, so `spiGlobalUser` only
 sees a held email address when the caller really is a different record (an Edit of another record, or a race). The legacy site passes none
 of the three, so its saves are unchanged. Run it before deploying that CDC.Api; it needs 0084 for the `[IsInternal]` column.
+
+0089 flags the users the legacy site created, before they sign in, so a legacy external user is on the External users list from the start
+(0086 left them out until their first CIDM sign-in). The legacy site told the kinds apart by `[SsoUserId]`: set means an external (SSO) user,
+null means an internal (Windows) user. So `IsExternal = 1` where `[SsoUserId]` or `[SsoUserIdExt]` is not null, and `IsInternal = 1` where
+both are null (a user who first signed in through CIDM has no `[SsoUserId]`, so `[SsoUserIdExt]` is checked too) and the user is not the user
+management system account. Flags are only set, never cleared, and nothing else changes. It ends with three result sets to check: the counts
+per flag, the users flagged both ways (expected: internal profile editors who also use CIDM) and the users flagged neither way (expected: the
+user management system account). Run it once per environment, after 0084 to 0086.
 
 If this grows to the point where manually tracking applied scripts becomes error-prone, introduce
 a proper migration tool (e.g. DbUp) pointed at this same `Scripts` folder rather than changing how

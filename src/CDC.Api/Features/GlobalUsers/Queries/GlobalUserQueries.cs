@@ -6,7 +6,7 @@ using MediatR;
 
 namespace CDC.Api.Features.GlobalUsers.Queries;
 
-/// <summary>Retrieves one page of global users: the users linked to an Entra ID identity.</summary>
+/// <summary>Retrieves one page of global users: the users holding a global role.</summary>
 /// <param name="PageNumber">The 1-based page to return.</param>
 /// <param name="PageSize">Items per page, or 0/negative for every user on a single page.</param>
 /// <param name="SortColumn">The column to sort by before paging.</param>
