@@ -1490,6 +1490,12 @@ hr.govuk-section-break.app-audit-trail-details-separator {
   color: #ffffff;
 }
 
+/* White on the yellow focus fill is 1.3:1; the focused link and its text go back to the focus text colour (15:1), SC 1.4.3 and 2.4.7. */
+.govuk-header__homepage-link:focus,
+.govuk-header__homepage-link:focus .govuk-header__product-name {
+  color: var(--govuk-focus-text-colour, #0b0c0c);
+}
+
 .govuk-header__container {
   display: flex;
   align-items: center;
@@ -1827,6 +1833,11 @@ hr.govuk-section-break.app-audit-trail-details-separator {
    custom JS (js/header-menu.js) so it always shows/hides the panel at any screen width. */
 .app-header__menu .govuk-service-navigation__toggle {
   color: #ffffff;
+}
+
+/* Same reason as the D2R2 link: the focus fill is yellow, so the text must be dark. */
+.app-header__menu .govuk-service-navigation__toggle:focus {
+  color: var(--govuk-focus-text-colour, #0b0c0c);
 }
 
 /* The panel mirrors the legacy app's navigation exactly: a full-width dropdown below the

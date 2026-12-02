@@ -89,7 +89,8 @@ public class DiseaseRankingIntegrationTests
         Assert.Equal(2, Regex.Count(body, ">--Select Disease Ranking Report--<", RegexOptions.None, TimeSpan.FromSeconds(5)));
         Assert.Contains("data-auto-submit", body, StringComparison.Ordinal);
         Assert.Contains("auto-submit-select.js", body, StringComparison.Ordinal);
-        Assert.Equal(2, Regex.Count(body, "Selecting a report downloads it as a PDF straight away", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Equal(2, Regex.Count(body, "Selecting a report downloads it as a PDF straight away\\.", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.DoesNotContain("You do not need to press a button", body, StringComparison.Ordinal);
         Assert.Contains("aria-describedby=\"scored-report-hint\"", body, StringComparison.Ordinal);
         Assert.Contains("aria-describedby=\"ranked-report-hint\"", body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-module=\"govuk-button\">Download PDF", body, StringComparison.Ordinal);

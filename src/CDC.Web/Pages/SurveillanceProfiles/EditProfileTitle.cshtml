@@ -59,12 +59,12 @@
         }
         else if (!string.IsNullOrEmpty(Model.StatusMessage))
         {
-            <div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="app-edit-title-success-title" data-module="govuk-notification-banner">
+            <div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="app-edit-title-success-title app-edit-title-success-message" data-module="govuk-notification-banner">
                 <div class="govuk-notification-banner__header">
                     <h2 class="govuk-notification-banner__title" id="app-edit-title-success-title">Success</h2>
                 </div>
                 <div class="govuk-notification-banner__content">
-                    <p class="govuk-notification-banner__heading">@Model.StatusMessage</p>
+                    <p class="govuk-notification-banner__heading" id="app-edit-title-success-message">@Model.StatusMessage</p>
                 </div>
             </div>
         }
