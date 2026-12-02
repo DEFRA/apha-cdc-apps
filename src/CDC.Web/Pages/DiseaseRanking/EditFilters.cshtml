@@ -65,18 +65,20 @@ else
         </div>
     }
 
-    <form method="post" asp-page-handler="SelectFilter">
+    <form method="post" asp-page-handler="CreateNew">
         <p class="govuk-body">Please press the button to create the disease filter report.</p>
 
         <div class="govuk-button-group">
-            <button type="submit" asp-page-handler="CreateNew" formnovalidate class="govuk-button" data-module="govuk-button">
+            <button type="submit" formnovalidate class="govuk-button" data-module="govuk-button">
                 Create new filter
             </button>
         </div>
+    </form>
 
+    <form method="post" asp-page-handler="SelectFilter">
         <div class="govuk-form-group">
             <label class="govuk-label" asp-for="SelectedFilterNumber">Select Filter</label>
-            <select class="govuk-select" asp-for="SelectedFilterNumber" data-auto-submit>
+            <select class="govuk-select" asp-for="SelectedFilterNumber">
                 <option value="">Select Filter</option>
                 @foreach (var filter in Model.Filters)
                 {
@@ -84,11 +86,9 @@ else
                 }
             </select>
         </div>
-        <noscript>
-            <button type="submit" asp-page-handler="SelectFilter" formnovalidate class="govuk-button govuk-button--secondary" data-module="govuk-button">
-                View filter
-            </button>
-        </noscript>
+        <button type="submit" asp-page-handler="SelectFilter" formnovalidate class="govuk-button govuk-button--secondary" data-module="govuk-button">
+            View filter
+        </button>
 
         @if (Model.SelectionErrorMessage is not null)
         {
@@ -258,7 +258,6 @@ else
 }
 
 @section Scripts {
-    <script src="~/js/auto-submit-select.js" asp-append-version="true"></script>
     <script src="~/js/tree-view.js" asp-append-version="true"></script>
     <script src="~/js/filters-toggle.js" asp-append-version="true"></script>
 }
