@@ -79,13 +79,18 @@ public sealed class UserService(IUserRepository userRepository, ILogger<UserServ
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var user = await FindOrCreateInternalUserAsync(command, cancellationToken);
-        await RecordEmailAddressAsync(user, command.Email, cancellationToken);
+        var user = await FindInternalUserAsync(command, cancellationToken);
+
+        // A limited-access user has no row to record an email address against.
+        if (user.Id != Guid.Empty)
+        {
+            await RecordEmailAddressAsync(user, command.Email, cancellationToken);
+        }
 
         return Result.Success(user);
     }
 
-    private async Task<InternalUser> FindOrCreateInternalUserAsync(ResolveInternalUserCommand command, CancellationToken cancellationToken)
+    private async Task<InternalUser> FindInternalUserAsync(ResolveInternalUserCommand command, CancellationToken cancellationToken)
     {
         var bySsoId = await userRepository.GetBySsoUserIdIntAsync(command.SsoUserIdInt, cancellationToken);
         if (bySsoId is not null)
@@ -97,7 +102,18 @@ public sealed class UserService(IUserRepository userRepository, ILogger<UserServ
         var byUserName = await userRepository.GetByUserNameAsync(command.UserName, cancellationToken);
         if (byUserName is null)
         {
-            return await CreateInternalUserAsync(command, cancellationToken);
+            // Legacy parity: a user with no [dbo].[User] row is let in with no privileges and no row is added;
+            // an administrator adds the row (Domain\UserId) on the Global users page.
+            logger.GrantedLimitedAccessForUnmatchedInternalUser();
+            return new InternalUser
+            {
+                Id = Guid.Empty,
+                UserName = command.UserName,
+                FullName = string.IsNullOrWhiteSpace(command.FullName) ? command.UserName : command.FullName.Trim(),
+                SsoUserIdInt = null,
+                IsProfileEditor = false,
+                IsPolicyProfileUser = false
+            };
         }
 
         logger.MatchedByUserNameBackfillingSsoUserIdInt(byUserName.Id);
@@ -127,25 +143,6 @@ public sealed class UserService(IUserRepository userRepository, ILogger<UserServ
         {
             logger.FailedToRecordInternalUserEmailAddress(exception, user.Id);
         }
-    }
-
-    private async Task<InternalUser> CreateInternalUserAsync(ResolveInternalUserCommand command, CancellationToken cancellationToken)
-    {
-        // No privileges: a profile editor grants a role later, on the Global users page.
-        var newUser = new InternalUser
-        {
-            Id = Guid.NewGuid(),
-            UserName = command.UserName,
-            FullName = string.IsNullOrWhiteSpace(command.FullName) ? command.UserName : command.FullName.Trim(),
-            SsoUserIdInt = command.SsoUserIdInt,
-            IsProfileEditor = false,
-            IsPolicyProfileUser = false
-        };
-
-        var created = await userRepository.CreateInternalUserAsync(newUser, cancellationToken);
-        logger.CreatedNewInternalUser(created.Id);
-
-        return created;
     }
 
     /// <inheritdoc />

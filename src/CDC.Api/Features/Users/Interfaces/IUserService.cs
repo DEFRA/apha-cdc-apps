@@ -28,13 +28,13 @@ public interface IUserService
     /// <summary>
     /// Finds the user by SsoUserIdInt first. If no row has that SsoUserIdInt yet - true for every
     /// user's first Entra ID sign-in - falls back to matching by user name, backfilling SsoUserIdInt
-    /// on that row so every subsequent sign-in matches directly. If no row matches either value, a
-    /// new internal user is created with no privileges (<c>IsProfileEditor</c> and
-    /// <c>IsPolicyProfileUser</c> both <see langword="false"/>) until a role is granted.
+    /// on that row so every subsequent sign-in matches directly. If no row matches either value, no row is
+    /// created: a limited-access user is returned (<see cref="Guid.Empty"/> identifier, <c>IsProfileEditor</c> and
+    /// <c>IsPolicyProfileUser</c> both <see langword="false"/>), as legacy did.
     /// </summary>
     /// <param name="command">The Entra ID claims to resolve against.</param>
     /// <param name="cancellationToken">Cancels the database calls.</param>
-    /// <returns>The matched or newly created user.</returns>
+    /// <returns>The matched user, or a limited-access user when none matches.</returns>
     Task<Result<InternalUser>> ResolveInternalUserAsync(ResolveInternalUserCommand command, CancellationToken cancellationToken);
 
     /// <summary>

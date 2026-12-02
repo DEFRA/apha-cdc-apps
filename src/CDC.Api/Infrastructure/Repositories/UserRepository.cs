@@ -218,30 +218,6 @@ public sealed class UserRepository(IDbConnectionFactory connectionFactory, ILogg
     }
 
     /// <inheritdoc />
-    public async Task<InternalUser> CreateInternalUserAsync(InternalUser newUser, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(newUser);
-
-        await using var connection = await OpenConnectionAsync(cancellationToken);
-
-        try
-        {
-            var row = await connection.QuerySingleAsync<InternalUserRow>(new CommandDefinition(
-                UserStoredProcedures.CreateInternalUser,
-                new { newUser.Id, newUser.UserName, newUser.FullName, newUser.SsoUserIdInt },
-                commandType: CommandType.StoredProcedure,
-                cancellationToken: cancellationToken));
-
-            return ToInternalUser(row);
-        }
-        catch (DbException exception)
-        {
-            logger.StoredProcedureFailed(exception, UserStoredProcedures.CreateInternalUser);
-            throw;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<ActingUser?> GetActingUserAsync(Guid userId, CancellationToken cancellationToken)
     {
         await using var connection = await OpenConnectionAsync(cancellationToken);
