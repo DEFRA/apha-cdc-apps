@@ -34,7 +34,4 @@ public static class UserStoredProcedures
 
     /// <summary>Records an internal user's email address when none is held yet.</summary>
     public const string UpdateEmailAddress = "spuUserEmailAddress";
-
-    /// <summary>Inserts a brand-new internal user row with no privileges.</summary>
-    public const string CreateInternalUser = "spiInternalUser";
 }
