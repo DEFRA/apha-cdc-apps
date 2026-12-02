@@ -12,7 +12,7 @@ namespace CDC.Api.Features.GlobalUsers.Interfaces;
 /// </summary>
 public interface IGlobalUsersService
 {
-    /// <summary>Gets one page of global users: the users linked to an Entra ID identity, including those with no global role yet.</summary>
+    /// <summary>Gets one page of global users: the users holding a global role.</summary>
     /// <param name="pageNumber">The 1-based page to return. Clamped to at least 1.</param>
     /// <param name="pageSize">Items per page, or 0/negative to return every user on a single page.</param>
     /// <param name="sortColumn">The column to sort by before paging.</param>
