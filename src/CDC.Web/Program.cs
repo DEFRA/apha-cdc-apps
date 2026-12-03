@@ -5,6 +5,7 @@ using CDC.Auth.Cidm.Options;
 using CDC.Auth.Entra;
 using CDC.Auth.Entra.Events;
 using CDC.Auth.Entra.Options;
+using CDC.Common.Auth;
 using CDC.Common.Correlation;
 using CDC.Common.Health;
 using CDC.Graph;
@@ -328,6 +329,10 @@ builder.Services.AddScoped<ICidmExternalUserResolver, ExternalUserResolver>();
 // Resolves the Entra ID-authenticated principal to a CDC.Api [dbo].[User] row once per sign-in -
 // see EntraOpenIdConnectEvents.TokenValidated, which calls this via IEntraInternalUserResolver.
 builder.Services.AddScoped<IEntraInternalUserResolver, InternalUserResolver>();
+
+// Brings a signed-in internal user's role claims back in step with their [dbo].[User] row on every request - see
+// TokenRefreshCookieEvents.ValidatePrincipal, which calls this via ISessionClaimsRefresher.
+builder.Services.AddScoped<ISessionClaimsRefresher, InternalUserSessionClaimsRefresher>();
 
 // Resolves the signed-in user's display name for the page header, independent of provider - see
 // src/CDC.Web/Features/Account/UserDisplayNameService.cs. Stateless, so a singleton is safe.

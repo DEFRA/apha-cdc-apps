@@ -526,6 +526,43 @@ public class ApiClientTests
         Assert.Null(result.User);
     }
 
+    [Fact]
+    public async Task GetInternalUserAsync_GetsTheUserByObjectId_AndReturnsTheCurrentRecord()
+    {
+        const string json = """
+            {
+              "id": "6d0b9f0e-6d0f-4a1a-9a1e-2b1f2c3d4e5f",
+              "fullName": "Jane Internal",
+              "isProfileEditor": true,
+              "isPolicyProfileUser": false
+            }
+            """;
+        var ssoUserIdInt = Guid.NewGuid();
+        var handler = new RecordingHttpMessageHandler(HttpStatusCode.OK, json);
+        var client = CreateClient(handler);
+
+        var result = await client.GetInternalUserAsync(ssoUserIdInt);
+
+        Assert.Equal(ResolveInternalUserOutcome.Success, result.Outcome);
+        Assert.True(result.User!.IsProfileEditor);
+        Assert.Equal(HttpMethod.Get, handler.LastRequestMethod);
+        Assert.Equal($"/api/users/internal/{ssoUserIdInt}", handler.LastRequestUri!.AbsolutePath);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, "{}")]
+    [InlineData(HttpStatusCode.InternalServerError, "")]
+    [InlineData(HttpStatusCode.OK, "null")]
+    public async Task GetInternalUserAsync_ReturnsError_WhenTheCallFailsOrReturnsNoUser(HttpStatusCode status, string body)
+    {
+        var client = CreateClient(new RecordingHttpMessageHandler(status, body));
+
+        var result = await client.GetInternalUserAsync(Guid.NewGuid());
+
+        Assert.Equal(ResolveInternalUserOutcome.Error, result.Outcome);
+        Assert.Null(result.User);
+    }
+
     [Theory]
     [InlineData(UserLookupKind.Internal, "/api/users/internal/lookup")]
     [InlineData(UserLookupKind.External, "/api/users/external/lookup")]

@@ -90,6 +90,11 @@ public sealed class UserService(IUserRepository userRepository, ILogger<UserServ
         return Result.Success(user);
     }
 
+    /// <inheritdoc />
+    public async Task<InternalUser> GetInternalUserAsync(Guid ssoUserIdInt, CancellationToken cancellationToken) =>
+        await userRepository.GetBySsoUserIdIntAsync(ssoUserIdInt, cancellationToken)
+        ?? LimitedAccessUser(string.Empty, string.Empty);
+
     private async Task<InternalUser> FindInternalUserAsync(ResolveInternalUserCommand command, CancellationToken cancellationToken)
     {
         var bySsoId = await userRepository.GetBySsoUserIdIntAsync(command.SsoUserIdInt, cancellationToken);
@@ -105,15 +110,7 @@ public sealed class UserService(IUserRepository userRepository, ILogger<UserServ
             // Legacy parity: a user with no [dbo].[User] row is let in with no privileges and no row is added;
             // an administrator adds the row (Domain\UserId) on the Global users page.
             logger.GrantedLimitedAccessForUnmatchedInternalUser();
-            return new InternalUser
-            {
-                Id = Guid.Empty,
-                UserName = command.UserName,
-                FullName = string.IsNullOrWhiteSpace(command.FullName) ? command.UserName : command.FullName.Trim(),
-                SsoUserIdInt = null,
-                IsProfileEditor = false,
-                IsPolicyProfileUser = false
-            };
+            return LimitedAccessUser(command.UserName, string.IsNullOrWhiteSpace(command.FullName) ? command.UserName : command.FullName.Trim());
         }
 
         logger.MatchedByUserNameBackfillingSsoUserIdInt(byUserName.Id);
@@ -121,6 +118,16 @@ public sealed class UserService(IUserRepository userRepository, ILogger<UserServ
 
         return byUserName with { SsoUserIdInt = command.SsoUserIdInt };
     }
+
+    private static InternalUser LimitedAccessUser(string userName, string fullName) => new()
+    {
+        Id = Guid.Empty,
+        UserName = userName,
+        FullName = fullName,
+        SsoUserIdInt = null,
+        IsProfileEditor = false,
+        IsPolicyProfileUser = false
+    };
 
     // CIDM sign-in finds a user by email address, and an internal row has none until it is recorded here. Only a missing
     // address is filled in, and a failure must never stop the user signing in.

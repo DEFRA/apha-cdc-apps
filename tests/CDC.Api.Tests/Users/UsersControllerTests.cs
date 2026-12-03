@@ -2,6 +2,7 @@ using CDC.Api.Domain.Common;
 using CDC.Api.Features.Users;
 using CDC.Api.Features.Users.Commands;
 using CDC.Api.Features.Users.Dtos;
+using CDC.Api.Features.Users.Queries;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Http;
@@ -36,6 +37,27 @@ public class UsersControllerTests
         UserName = @"DEFRA\jdoe",
         FullName = "Jane Internal"
     };
+
+    [Fact]
+    public async Task GetInternalUser_ReturnsOk_WithTheCurrentRecord()
+    {
+        var ssoUserIdInt = Guid.Parse("44444444-4444-4444-4444-444444444444");
+        var dto = new InternalUserDto
+        {
+            Id = Guid.Parse("11111111-1111-1111-1111-111111111111"),
+            FullName = "Jane Internal",
+            IsProfileEditor = false,
+            IsPolicyProfileUser = false
+        };
+
+        mediator
+            .Setup(sender => sender.Send(new GetInternalUserQuery { SsoUserIdInt = ssoUserIdInt }, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(dto));
+
+        var response = await CreateController().GetInternalUser(ssoUserIdInt, CancellationToken.None);
+
+        response.Result.Should().BeOfType<OkObjectResult>().Subject.Value.Should().BeSameAs(dto);
+    }
 
     [Fact]
     public async Task ResolveExternalUser_ReturnsOk_OnSuccess()
