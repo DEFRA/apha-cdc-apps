@@ -293,9 +293,9 @@ public class EditProfileReferencesModelTests
         await pageModel.OnGetAsync(CancellationToken.None);
 
         Assert.True(pageModel.ScientificPaperReferences.CanEdit);
-        Assert.Equal(["Linked elsewhere"], pageModel.ScientificPaperReferences.AvailableNoteChoices.Select(choice => choice.Text));
+        Assert.Equal(["Linked elsewhere"], pageModel.ScientificPaperReferences.GetAvailableNoteChoices().Select(choice => choice.Text));
         Assert.True(pageModel.LegislativeReferences.CanEdit);
-        Assert.Empty(pageModel.LegislativeReferences.AvailableNoteChoices);
+        Assert.Empty(pageModel.LegislativeReferences.GetAvailableNoteChoices());
     }
 
     // A note deleted from a section is only unlinked from it, so it is still in the master list for the section to select again.
@@ -310,7 +310,7 @@ public class EditProfileReferencesModelTests
         await pageModel.OnGetAsync(CancellationToken.None);
 
         Assert.True(pageModel.LegislativeReferences.CanEdit);
-        Assert.Equal(unlinkedNow.Id, Assert.Single(pageModel.LegislativeReferences.AvailableNoteChoices).Id);
+        Assert.Equal(unlinkedNow.Id, Assert.Single(pageModel.LegislativeReferences.GetAvailableNoteChoices()).Id);
     }
 
     [Fact]
@@ -334,7 +334,7 @@ public class EditProfileReferencesModelTests
 
         Assert.Single(pageModel.ScientificPaperReferences.Rows);
         Assert.All(pageModel.Editors, editor => Assert.False(editor.CanEdit));
-        Assert.All(pageModel.Editors, editor => Assert.Empty(editor.AvailableNoteChoices));
+        Assert.All(pageModel.Editors, editor => Assert.Empty(editor.GetAvailableNoteChoices()));
         Assert.All(pageModel.Editors, editor => Assert.Equal(ProfileNotePanel.None, editor.Panel));
         Assert.False(masterListRead);
         Assert.Null(api.RequestedQuestionInfoSectionId);
@@ -395,8 +395,8 @@ public class EditProfileReferencesModelTests
         Assert.Equal(ProfileNotePanel.Select, pageModel.LegislativeReferences.Panel);
         Assert.Equal("Select a legislative reference", pageModel.LegislativeReferences.PanelHeading);
         Assert.Equal("Legislative only", pageModel.LegislativeReferences.PanelNoteHtml);
-        Assert.Equal(legislative.Id, Assert.Single(pageModel.LegislativeReferences.AvailableNoteChoices, choice => choice.IsSelected).Id);
-        Assert.Equal(["Scientific only"], pageModel.ScientificPaperReferences.AvailableNoteChoices.Select(choice => choice.Text));
+        Assert.Equal(legislative.Id, Assert.Single(pageModel.LegislativeReferences.GetAvailableNoteChoices(), choice => choice.IsSelected).Id);
+        Assert.Equal(["Scientific only"], pageModel.ScientificPaperReferences.GetAvailableNoteChoices().Select(choice => choice.Text));
     }
 
     // Select is offered whatever the master list holds, as the legacy page did once Add was cancelled, so its panel opens with an empty drop-down.
@@ -410,7 +410,7 @@ public class EditProfileReferencesModelTests
         await pageModel.OnGetAsync(CancellationToken.None);
 
         Assert.Equal(ProfileNotePanel.Select, pageModel.LegislativeReferences.Panel);
-        Assert.Empty(pageModel.LegislativeReferences.AvailableNoteChoices);
+        Assert.Empty(pageModel.LegislativeReferences.GetAvailableNoteChoices());
         Assert.Null(pageModel.LegislativeReferences.PanelNoteHtml);
         Assert.Equal(ProfileNotePanel.None, pageModel.ScientificPaperReferences.Panel);
     }

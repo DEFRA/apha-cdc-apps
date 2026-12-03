@@ -127,7 +127,7 @@ public class EditProfileFurtherInformationModelTests
 
         Assert.IsType<PageResult>(result);
         Assert.Equal(["In section"], pageModel.Editor.Rows.Select(row => row.PlainText));
-        Assert.Single(pageModel.Editor.AvailableNoteChoices);
+        Assert.Single(pageModel.Editor.GetAvailableNoteChoices());
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public class EditProfileFurtherInformationModelTests
         await pageModel.OnGetAsync(CancellationToken.None);
 
         Assert.True(pageModel.Editor.CanEdit);
-        Assert.Empty(pageModel.Editor.AvailableNoteChoices);
+        Assert.Empty(pageModel.Editor.GetAvailableNoteChoices());
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public class EditProfileFurtherInformationModelTests
 
         await pageModel.OnGetAsync(CancellationToken.None);
 
-        var choice = Assert.Single(pageModel.Editor.AvailableNoteChoices);
+        var choice = Assert.Single(pageModel.Editor.GetAvailableNoteChoices());
         Assert.Equal(available.Id, choice.Id);
         Assert.Equal(new string('x', 47) + "...", choice.Text);
         Assert.False(choice.IsSelected);
@@ -274,7 +274,7 @@ public class EditProfileFurtherInformationModelTests
 
         Assert.Single(pageModel.Editor.Rows);
         Assert.False(pageModel.Editor.CanEdit);
-        Assert.Empty(pageModel.Editor.AvailableNoteChoices);
+        Assert.Empty(pageModel.Editor.GetAvailableNoteChoices());
         Assert.Equal(ProfileNotePanel.None, pageModel.Editor.Panel);
         Assert.Null(api.RequestedQuestionInfoSectionId);
     }
@@ -418,7 +418,7 @@ public class EditProfileFurtherInformationModelTests
         Assert.Equal("Select a source of further information", pageModel.Editor.PanelHeading);
         Assert.Null(pageModel.Editor.PanelNoteHtml);
         Assert.Null(pageModel.Input.NoteId);
-        Assert.DoesNotContain(pageModel.Editor.AvailableNoteChoices, choice => choice.IsSelected);
+        Assert.DoesNotContain(pageModel.Editor.GetAvailableNoteChoices(), choice => choice.IsSelected);
     }
 
     [Fact]
@@ -434,7 +434,7 @@ public class EditProfileFurtherInformationModelTests
         Assert.Equal("Master only <i>source</i>", pageModel.Editor.PanelNoteHtml);
         Assert.Equal(available.Id, pageModel.Input.NoteId);
         Assert.Equal(RowVersionText, pageModel.Input.LastUpdated);
-        Assert.Equal(available.Id, Assert.Single(pageModel.Editor.AvailableNoteChoices, choice => choice.IsSelected).Id);
+        Assert.Equal(available.Id, Assert.Single(pageModel.Editor.GetAvailableNoteChoices(), choice => choice.IsSelected).Id);
         Assert.DoesNotContain(pageModel.Editor.QuestionChoices, choice => choice.IsTicked);
     }
 
@@ -450,7 +450,7 @@ public class EditProfileFurtherInformationModelTests
 
         Assert.Equal(ProfileNotePanel.Select, pageModel.Editor.Panel);
         Assert.Equal("Select a source of further information", pageModel.Editor.PanelHeading);
-        Assert.Empty(pageModel.Editor.AvailableNoteChoices);
+        Assert.Empty(pageModel.Editor.GetAvailableNoteChoices());
         Assert.Null(pageModel.Editor.PanelNoteHtml);
         Assert.Equal(["1.1", "1.2", "1.3"], pageModel.Editor.QuestionChoices.Select(choice => choice.Number));
     }
