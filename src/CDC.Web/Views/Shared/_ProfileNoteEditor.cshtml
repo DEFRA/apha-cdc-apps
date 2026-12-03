@@ -144,7 +144,7 @@
                         }
                         <select class="govuk-select @(noteSelectError is null ? string.Empty : "govuk-select--error")" id="@ProfileNoteEditor.NoteSelectFieldId" name="noteId" aria-describedby="@(noteSelectError is null ? null : ProfileNoteEditor.NoteSelectFieldId + "-error")" data-app-submit-on-change>
                             <option value="">Please select...</option>
-                            @foreach (var choice in Model.AvailableNoteChoices)
+                            @foreach (var choice in Model.GetAvailableNoteChoices())
                             {
                                 <option value="@choice.Id" selected="@(choice.IsSelected ? "selected" : null)">@choice.Text</option>
                             }

@@ -150,7 +150,8 @@ public sealed class ProfileNoteEditor(ProfileNoteTabPageModel host, ProfileNoteE
     public ProfileNotePanel Panel { get; private set; }
 
     /// <summary>Gets the master-list notes that are not yet linked to this section, for the Select panel's drop-down.</summary>
-    public IReadOnlyList<ProfileNoteChoice> AvailableNoteChoices =>
+    /// <returns>A new list on every call, so the selected note always reflects the current <see cref="Input"/>.</returns>
+    public IReadOnlyList<ProfileNoteChoice> GetAvailableNoteChoices() =>
         [.. availableNotes.Select(note => new ProfileNoteChoice(note.Id, ProfileNoteDisplayHelper.ToSlimText(note.NoteText), note.Id == Input.NoteId))];
 
     /// <summary>Gets the full text of the note chosen in the Select panel, or shown in the View panel, without paragraph tags;
