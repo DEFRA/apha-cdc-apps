@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace CDC.Common.Auth;
@@ -90,6 +91,16 @@ public abstract partial class TokenRefreshCookieEvents : CookieAuthenticationEve
         {
             // Exchanging the refresh token would mean re-issuing the cookie to keep the new one, and so extending the session.
             return;
+        }
+
+        // Resolved per request, not injected, since these events are a singleton and the refresher is scoped. Nothing happens when
+        // the app registers none.
+        var claimsRefresher = context.HttpContext.RequestServices?.GetService<ISessionClaimsRefresher>();
+        if (claimsRefresher is not null && context.Principal is not null &&
+            await claimsRefresher.RefreshAsync(context.Principal, context.HttpContext.RequestAborted))
+        {
+            context.ReplacePrincipal(context.Principal);
+            context.ShouldRenew = true;
         }
 
         var expiresAtRaw = context.Properties.GetTokenValue(ExpiresAtTokenName);

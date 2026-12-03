@@ -56,6 +56,11 @@ public interface IApiClient
     /// <c>POST /api/users/internal/resolve</c>.</summary>
     Task<ResolveInternalUserResult> ResolveInternalUserAsync(ResolveInternalUserRequestDto request, CancellationToken cancellationToken = default);
 
+    /// <summary>Reads the current record of the internal user with an Entra ID object id via
+    /// <c>GET /api/users/internal/{ssoUserIdInt}</c>, so a signed-in session can follow changes to the user's permissions. A user with no
+    /// row comes back as a limited-access user. Nothing is created or changed in CDC.Api.</summary>
+    Task<ResolveInternalUserResult> GetInternalUserAsync(Guid ssoUserIdInt, CancellationToken cancellationToken = default);
+
     /// <summary>Finds the user holding an email address, for a LoadTesting sign-in, via <c>POST /api/users/internal/lookup</c> or
     /// <c>POST /api/users/external/lookup</c>. Nothing is created or changed in CDC.Api.</summary>
     /// <param name="kind">The kind of sign-in the user is wanted for.</param>
@@ -429,6 +434,22 @@ public sealed class ApiClient(HttpClient httpClient) : IApiClient
         }
 
         return new ResolveInternalUserResult(ResolveInternalUserOutcome.Error, null);
+    }
+
+    public async Task<ResolveInternalUserResult> GetInternalUserAsync(Guid ssoUserIdInt, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync($"/api/users/internal/{ssoUserIdInt}", cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            return new ResolveInternalUserResult(ResolveInternalUserOutcome.Error, null);
+        }
+
+        var user = await response.Content.ReadFromJsonAsync<InternalUserDto>(cancellationToken);
+
+        return user is null
+            ? new ResolveInternalUserResult(ResolveInternalUserOutcome.Error, null)
+            : new ResolveInternalUserResult(ResolveInternalUserOutcome.Success, user);
     }
 
     public async Task<UserLookupResult> LookUpUserByEmailAsync(

@@ -1,6 +1,7 @@
 using CDC.Api.Application.Extensions;
 using CDC.Api.Features.Users.Commands;
 using CDC.Api.Features.Users.Dtos;
+using CDC.Api.Features.Users.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -53,6 +54,23 @@ public sealed class UsersController(ISender mediator) : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await mediator.Send(command, cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Reads the current role flags of the internal user with an Entra ID object id, so CDC.Web can keep a signed-in session's
+    /// permissions in step with the database on every request. Read-only. A user with no row (never added, or deleted) is returned
+    /// as a limited-access user: <c>Id</c> empty and both role flags <see langword="false"/>.
+    /// </summary>
+    /// <param name="ssoUserIdInt">The Entra ID 'oid' claim.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The user's current record, or a limited-access user when none matches.</returns>
+    [HttpGet("internal/{ssoUserIdInt:guid}")]
+    [ProducesResponseType(typeof(InternalUserDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<InternalUserDto>> GetInternalUser(Guid ssoUserIdInt, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetInternalUserQuery { SsoUserIdInt = ssoUserIdInt }, cancellationToken);
 
         return result.ToActionResult(this);
     }

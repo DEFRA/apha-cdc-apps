@@ -295,6 +295,38 @@ public class UserServiceTests
     }
 
     [Fact]
+    public async Task GetInternalUserAsync_ReturnsTheCurrentRow_WithoutLinkingOrRecordingAnything()
+    {
+        var existing = ExistingInternalUser(SsoUserIdInt);
+
+        repository
+            .Setup(repo => repo.GetBySsoUserIdIntAsync(SsoUserIdInt, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+
+        var user = await CreateService().GetInternalUserAsync(SsoUserIdInt, CancellationToken.None);
+
+        user.Should().BeSameAs(existing);
+
+        repository.Verify(repo => repo.GetByUserNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        repository.Verify(repo => repo.UpdateSsoUserIdIntAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        repository.Verify(repo => repo.UpdateEmailAddressAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetInternalUserAsync_ReturnsALimitedAccessUser_WhenTheRowHasBeenDeleted()
+    {
+        repository
+            .Setup(repo => repo.GetBySsoUserIdIntAsync(SsoUserIdInt, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((InternalUser?)null);
+
+        var user = await CreateService().GetInternalUserAsync(SsoUserIdInt, CancellationToken.None);
+
+        user.Id.Should().Be(Guid.Empty);
+        user.IsProfileEditor.Should().BeFalse();
+        user.IsPolicyProfileUser.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ResolveInternalUserAsync_LinksAndReturnsUser_WhenMatchedByUserName()
     {
         var existing = ExistingInternalUser(ssoUserIdInt: null);

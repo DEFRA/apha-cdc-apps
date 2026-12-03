@@ -25,11 +25,20 @@ public class EntraCookieEventsTests
     private static EntraCookieEvents CreateEvents(IEntraTokenRefreshService refreshService) =>
         new(refreshService, Microsoft.Extensions.Options.Options.Create(TestEntraOptions), new FakeTimeProvider(Now), NullLogger<EntraCookieEvents>.Instance);
 
-    private static CookieValidatePrincipalContext CreateContext(AuthenticationProperties properties, out FakeAuthenticationService authService, bool passive = false)
+    private static CookieValidatePrincipalContext CreateContext(
+        AuthenticationProperties properties,
+        out FakeAuthenticationService authService,
+        bool passive = false,
+        ISessionClaimsRefresher? claimsRefresher = null)
     {
         authService = new FakeAuthenticationService();
         var services = new ServiceCollection();
         services.AddSingleton<IAuthenticationService>(authService);
+        if (claimsRefresher is not null)
+        {
+            services.AddSingleton(claimsRefresher);
+        }
+
         var httpContext = CreateHttpContext(passive);
         httpContext.RequestServices = services.BuildServiceProvider();
         var scheme = new AuthenticationScheme(EntraAuthenticationDefaults.CookieAuthenticationScheme, null, typeof(CookieAuthenticationHandler));
@@ -220,6 +229,67 @@ public class EntraCookieEventsTests
         Assert.False(context.ShouldRenew);
         Assert.Equal("old-refresh-token", context.Properties.GetTokenValue("refresh_token"));
         Assert.Empty(authService.SignOutSchemes);
+    }
+
+    // --- Permissions kept in step with the user's record ---------------------------------------------------------------------------
+
+    [Fact]
+    public async Task ValidatePrincipal_WhenTheClaimsRefresherChangedTheClaims_ReissuesTheCookie()
+    {
+        var refresher = new FakeSessionClaimsRefresher(changed: true);
+        var context = CreateContext(new AuthenticationProperties(), out _, claimsRefresher: refresher);
+
+        await CreateEvents(new FakeTokenRefreshService(TokenRefreshResult.Failed)).ValidatePrincipal(context);
+
+        Assert.Equal(1, refresher.CallCount);
+        Assert.True(context.ShouldRenew);
+    }
+
+    [Fact]
+    public async Task ValidatePrincipal_WhenTheClaimsRefresherChangedNothing_LeavesTheCookieAlone()
+    {
+        var refresher = new FakeSessionClaimsRefresher(changed: false);
+        var context = CreateContext(new AuthenticationProperties(), out _, claimsRefresher: refresher);
+
+        await CreateEvents(new FakeTokenRefreshService(TokenRefreshResult.Failed)).ValidatePrincipal(context);
+
+        Assert.Equal(1, refresher.CallCount);
+        Assert.False(context.ShouldRenew);
+    }
+
+    // A refresh failure must still end the session, and a passive request must not call the refresher at all.
+    [Fact]
+    public async Task ValidatePrincipal_APassiveRequest_DoesNotRefreshClaims()
+    {
+        var refresher = new FakeSessionClaimsRefresher(changed: true);
+        var context = CreateContext(new AuthenticationProperties(), out _, passive: true, claimsRefresher: refresher);
+
+        await CreateEvents(new FakeTokenRefreshService(TokenRefreshResult.Failed)).ValidatePrincipal(context);
+
+        Assert.Equal(0, refresher.CallCount);
+        Assert.False(context.ShouldRenew);
+    }
+
+    [Fact]
+    public async Task ValidatePrincipal_WhenTheClaimsAreRefreshedButTheTokenRefreshFails_StillSignsOut()
+    {
+        var properties = CreatePropertiesWithTokens(Now.AddMinutes(1).ToString("o"), "old-refresh-token");
+        var context = CreateContext(properties, out var authService, claimsRefresher: new FakeSessionClaimsRefresher(changed: true));
+
+        await CreateEvents(new FakeTokenRefreshService(TokenRefreshResult.Failed)).ValidatePrincipal(context);
+
+        Assert.Contains(EntraAuthenticationDefaults.CookieAuthenticationScheme, authService.SignOutSchemes);
+    }
+
+    private sealed class FakeSessionClaimsRefresher(bool changed) : ISessionClaimsRefresher
+    {
+        public int CallCount { get; private set; }
+
+        public Task<bool> RefreshAsync(System.Security.Claims.ClaimsPrincipal principal, CancellationToken cancellationToken)
+        {
+            CallCount++;
+            return Task.FromResult(changed);
+        }
     }
 
     private sealed class FakeTimeProvider(DateTimeOffset now) : TimeProvider

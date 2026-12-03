@@ -68,6 +68,20 @@ internal sealed class FakeApiClient(
         CancellationToken cancellationToken = default) =>
         Task.FromResult(new ResolveInternalUserResult(ResolveInternalUserOutcome.Error, null));
 
+    /// <summary>Gets the object ids passed to <see cref="GetInternalUserAsync"/> so far, in order.</summary>
+    public List<Guid> InternalUserLookups { get; } = [];
+
+    /// <summary>Gets or sets how an internal user's current record is read. The read fails unless a test sets this.</summary>
+    public Func<Guid, ResolveInternalUserResult> GetInternalUser { get; set; } =
+        _ => new ResolveInternalUserResult(ResolveInternalUserOutcome.Error, null);
+
+    public Task<ResolveInternalUserResult> GetInternalUserAsync(Guid ssoUserIdInt, CancellationToken cancellationToken = default)
+    {
+        InternalUserLookups.Add(ssoUserIdInt);
+
+        return Task.FromResult(GetInternalUser(ssoUserIdInt));
+    }
+
     /// <summary>Gets the lookups made so far, in order.</summary>
     public List<(UserLookupKind Kind, string EmailAddress)> UserLookups { get; } = [];
 

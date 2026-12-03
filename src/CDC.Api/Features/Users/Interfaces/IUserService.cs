@@ -38,6 +38,15 @@ public interface IUserService
     Task<Result<InternalUser>> ResolveInternalUserAsync(ResolveInternalUserCommand command, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Reads the current row of an internal user by SsoUserIdInt alone, so a signed-in session can be kept in step with it. Read-only:
+    /// nothing is linked, backfilled or recorded. A user with no row - never added, or deleted since - is returned as a limited-access user.
+    /// </summary>
+    /// <param name="ssoUserIdInt">The Entra ID 'oid' claim.</param>
+    /// <param name="cancellationToken">Cancels the database call.</param>
+    /// <returns>The matched user, or a limited-access user when none matches.</returns>
+    Task<InternalUser> GetInternalUserAsync(Guid ssoUserIdInt, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Finds the one user holding an email address and checks that the user could sign in as the kind of user asked for, so
     /// CDC.Web's LoadTesting can sign that user in without the identity provider. Read-only: nothing is linked, backfilled or created.
     /// </summary>
