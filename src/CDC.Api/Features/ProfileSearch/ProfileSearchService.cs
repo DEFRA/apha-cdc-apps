@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.RegularExpressions;
 using CDC.Api.Application;
 using CDC.Api.Features.ProfileSearch.Dtos;
 using CDC.Api.Features.ProfileSearch.Interfaces;
@@ -11,7 +13,7 @@ namespace CDC.Api.Features.ProfileSearch;
 /// </summary>
 /// <param name="repository">Profile data access.</param>
 /// <param name="userContext">The signed-in user, whose assignments to profiles decide the "Display my own profiles only" filter.</param>
-public sealed class ProfileSearchService(IProfileRepository repository, IUserContext userContext) : IProfileSearchService
+public sealed partial class ProfileSearchService(IProfileRepository repository, IUserContext userContext) : IProfileSearchService
 {
     /// <inheritdoc />
     public bool CanFilterToMyProfiles => userContext.AssignedProfileIds.Count > 0;
@@ -100,7 +102,9 @@ public sealed class ProfileSearchService(IProfileRepository repository, IUserCon
 
     /// <summary>Mirrors the legacy <c>ProfileInfoList.TitleMatchesWords</c>: an exact-phrase search
     /// matches the trimmed search text as a single substring, an all-words search splits it on
-    /// spaces and requires every word to appear somewhere in the title, in any order.</summary>
+    /// spaces and requires every word to appear somewhere in the title, in any order. Unlike legacy, both sides are first reduced to the
+    /// text a reader sees: titles are stored as HTML (<c>&lt;p&gt;African&amp;nbsp;Swine Fever&lt;/p&gt;</c>), so a phrase would otherwise
+    /// fail on a non-breaking space, and a word such as "p" or "em" would match a tag.</summary>
     internal static bool TitleMatches(string title, string? searchText, SearchForType searchForType)
     {
         if (string.IsNullOrWhiteSpace(searchText))
@@ -108,13 +112,34 @@ public sealed class ProfileSearchService(IProfileRepository repository, IUserCon
             return true;
         }
 
-        // Legacy splits on the space character only, discarding empty entries.
-        var words = searchForType == SearchForType.AllWords
-            ? searchText.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            : [searchText.Trim()];
+        var visibleTitle = ToVisibleText(title);
+        var visibleSearch = ToVisibleText(searchText);
 
-        return words.All(word => title.Contains(word, StringComparison.OrdinalIgnoreCase));
+        var words = searchForType == SearchForType.AllWords
+            ? visibleSearch.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            : [visibleSearch];
+
+        return words.All(word => visibleTitle.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
+
+    // Line breaks and paragraph ends separate words; every other tag (em, i, sub...) sits inside one, so it is removed without a gap.
+    private static string ToVisibleText(string text)
+    {
+        var spaced = WordBreakTagRegex().Replace(text, " ");
+        var withoutTags = AnyTagRegex().Replace(spaced, string.Empty);
+
+        return WhitespaceRegex().Replace(WebUtility.HtmlDecode(withoutTags), " ").Trim();
+    }
+
+    [GeneratedRegex(@"<br\s*/?>|</p\s*>", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex WordBreakTagRegex();
+
+    [GeneratedRegex("<[^>]*>", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex AnyTagRegex();
+
+    // \s covers the non-breaking space that &nbsp; decodes to.
+    [GeneratedRegex(@"\s+", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex WhitespaceRegex();
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ProfileSearchResultDto>> GetProfilesByLetterAsync(

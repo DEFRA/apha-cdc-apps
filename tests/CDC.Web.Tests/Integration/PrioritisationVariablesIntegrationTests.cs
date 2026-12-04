@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using CDC.Web.Infrastructure;
 using CDC.Web.Models;
 using CDC.Web.Tests.Pages;
@@ -135,6 +136,87 @@ public class PrioritisationVariablesIntegrationTests
         Assert.Contains("Disease impact", body);
         Assert.Contains("DI1 - Herd prevalence", body);
         Assert.Contains("Low", body);
+    }
+
+    // The inputs render the values the user posted in preference to the page model's, so a token or range the handler has refreshed only
+    // reaches the page if the handler also clears what was posted. Without it a second save from the same page, or a retry after a
+    // conflict, sent the old token and was refused as "Someone else has updated the prioritisation variables".
+    [Fact]
+    public async Task PostUpdate_RendersTheNewRowVersion_SoASecondSaveFromTheSamePageIsNotRefused()
+    {
+        var fakeService = new FakePrioritisationVariablesApiService(Categories);
+        using var factory = CreateFactory(fakeService);
+        var client = await factory.SignedInClientAsync();
+
+        var page = await client.GetStringAsync(PagePath);
+        Assert.Equal("AQIDBAUGBwg=", InputValue(page, "RowVersion"));
+
+        var response = await PostUpdateAsync(client, page, rowVersion: "AQIDBAUGBwg=", lowerBound: "10", upperBound: "50");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Your changes were successfully saved", body);
+        Assert.Equal("CQoLDA0ODxA=", InputValue(body, "RowVersion"));
+
+        // The second save, from the page the first one returned.
+        var second = await PostUpdateAsync(client, body, rowVersion: InputValue(body, "RowVersion")!, lowerBound: "10", upperBound: "50");
+
+        Assert.Equal("CQoLDA0ODxA=", fakeService.LastSavedRankingRange!.RowVersion);
+        Assert.Contains("Your changes were successfully saved", await second.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task PostUpdate_AfterAConflict_RendersTheStoredRangeAndItsRowVersion_SoTheUserCanReviewThenRetry()
+    {
+        var fakeService = new FakePrioritisationVariablesApiService(
+            Categories,
+            rankingRange: new PrioritisationRankingRangeDto { LowerBound = 5, UpperBound = 95, RowVersion = "CQoLDA0ODxA=" },
+            throwOnUpdateRankingRange: new RankingRangeConflictException(
+                "Someone else has updated the prioritisation variables. Reload the page and try again."));
+        using var factory = CreateFactory(fakeService);
+        var client = await factory.SignedInClientAsync();
+
+        var page = await client.GetStringAsync(PagePath);
+        var response = await PostUpdateAsync(client, page, rowVersion: "AQIDBAUGBwg=", lowerBound: "15", upperBound: "35");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Someone else has updated the prioritisation variables", body);
+        Assert.Equal("CQoLDA0ODxA=", InputValue(body, "RowVersion"));
+        Assert.Equal("5", InputValue(body, "LowerBound"));
+        Assert.Equal("95", InputValue(body, "UpperBound"));
+    }
+
+    private const string PagePath = "/CrossProfileAdmin/PrioritisationVariables";
+
+    private static Task<HttpResponseMessage> PostUpdateAsync(HttpClient client, string page, string rowVersion, string lowerBound, string upperBound) =>
+        client.PostAsync(
+            $"{PagePath}?handler=Update",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = AntiforgeryToken(page),
+                ["RowVersion"] = rowVersion,
+                ["LowerBound"] = lowerBound,
+                ["UpperBound"] = upperBound,
+                ["PendingChanges"] = string.Empty
+            }));
+
+    private static string AntiforgeryToken(string html)
+    {
+        var match = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"", RegexOptions.None, TimeSpan.FromSeconds(5));
+
+        Assert.True(match.Success, "No antiforgery token found on the page.");
+
+        return WebUtility.HtmlDecode(match.Groups[1].Value);
+    }
+
+    // The value the page would send for the named input, as the browser reads it.
+    private static string? InputValue(string html, string name)
+    {
+        var tag = Regex.Match(html, $"<input[^>]*name=\"{name}\"[^>]*>", RegexOptions.None, TimeSpan.FromSeconds(5));
+        var value = Regex.Match(tag.Value, "value=\"([^\"]*)\"", RegexOptions.None, TimeSpan.FromSeconds(5));
+
+        return value.Success ? WebUtility.HtmlDecode(value.Groups[1].Value) : null;
     }
 
     private static WebApplicationFactory<Program> CreateFactory(IPrioritisationVariablesApiService fakeService) =>
