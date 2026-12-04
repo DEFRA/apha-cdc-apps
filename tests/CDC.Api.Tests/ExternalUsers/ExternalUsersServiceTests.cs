@@ -159,12 +159,36 @@ public class ExternalUsersServiceTests
     [Theory]
     [InlineData("", "jane@example.test", "Org")]
     [InlineData("Jane", "not-an-email", "Org")]
+    [InlineData("Jane", "jane smith@example.test", "Org")]
+    [InlineData("Jane", "jane@gmail", "Org")]
     [InlineData("Jane", "jane@example.test", "")]
     public void PreRegisterExternalUserCommandValidator_RejectsInvalidDetails(string fullName, string email, string organisation)
     {
         var result = new PreRegisterExternalUserCommandValidator().Validate(new PreRegisterExternalUserCommand(fullName, email, organisation));
 
         result.IsValid.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("jane smith@example.test")]
+    [InlineData("jane@gmail")]
+    [InlineData("jane@gmail.")]
+    public void PreRegisterExternalUserCommandValidator_ExplainsTheCorrectFormat_ForAMalformedEmailAddress(string email)
+    {
+        var result = new PreRegisterExternalUserCommandValidator().Validate(new PreRegisterExternalUserCommand("Jane", email, "Org"));
+
+        result.Errors.Should().ContainSingle(error => error.PropertyName == nameof(PreRegisterExternalUserCommand.EmailAddress))
+            .Which.ErrorMessage.Should().Be("Enter an email address in the correct format, like name@example.com");
+    }
+
+    [Theory]
+    [InlineData("jane@example.test")]
+    [InlineData("  jane@example.test  ")]
+    public void PreRegisterExternalUserCommandValidator_AcceptsAWellFormedEmailAddress_WithOrWithoutSpacesRoundIt(string email)
+    {
+        var result = new PreRegisterExternalUserCommandValidator().Validate(new PreRegisterExternalUserCommand("Jane", email, "Org"));
+
+        result.IsValid.Should().BeTrue();
     }
 
     [Fact]
