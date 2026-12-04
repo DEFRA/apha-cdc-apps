@@ -216,6 +216,9 @@ public class PrioritisationVariablesModel(
                 cancellationToken);
             RowVersion = updatedRange.RowVersion;
 
+            // The hidden field renders the posted token in preference to this one, so without this the next save from the page
+            // sends the old token and is refused as a conflict.
+            ModelState.Remove(nameof(RowVersion));
             foreach (var change in PendingCriteria)
             {
                 var valueScores = change.ValueScores
@@ -238,6 +241,12 @@ public class PrioritisationVariablesModel(
             PublishedProfileScoresRecalculated = false;
             ModelState.AddModelError(string.Empty, exception.Message);
             await LoadRankingRangeAsync(cancellationToken);
+
+            // The inputs render what the user posted, so the stored range and its token have to be shown instead for the user to review
+            // them and retry; otherwise the page would show the old values with the old token and refuse the retry again.
+            ModelState.Remove(nameof(RowVersion));
+            ModelState.Remove(nameof(LowerBound));
+            ModelState.Remove(nameof(UpperBound));
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
