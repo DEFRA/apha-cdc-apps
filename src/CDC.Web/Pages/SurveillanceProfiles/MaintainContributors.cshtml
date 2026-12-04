@@ -1,7 +1,7 @@
 @page "{profileId:guid}"
 @model CDC.Web.Pages.SurveillanceProfiles.MaintainContributorsModel
 @{
-    ViewData["Title"] = Model.ProfileTitle is not null ? $"Maintain contributors for {Model.ProfileTitle}" : "Maintain contributors";
+    ViewData["Title"] = Model.ProfileTitle is not null ? $"Maintain contributors for {CDC.Web.Infrastructure.ProfileTitleHtmlFormatter.ToPlainText(Model.ProfileTitle)}" : "Maintain contributors";
 }
 
 @section Breadcrumbs {
@@ -143,7 +143,7 @@
 
             @if (Model.AddContributor)
             {
-                <form method="post" asp-page-handler="LookupUser" class="app-contributor-edit govuk-!-margin-top-6">
+                <form method="post" asp-page-handler="LookupUser" asp-fragment="@CDC.Web.Pages.SurveillanceProfiles.MaintainContributorsModel.PanelId" id="@CDC.Web.Pages.SurveillanceProfiles.MaintainContributorsModel.PanelId" data-app-focus-panel class="app-contributor-edit govuk-!-margin-top-6">
                     <input type="hidden" asp-for="PageNumber" />
                     <input type="hidden" asp-for="PageSize" />
                     <input type="hidden" asp-for="AddContributor" value="true" />
@@ -182,7 +182,7 @@
 
             @if (Model.AddContributor && Model.VerifiedUser is not null)
             {
-                <form method="post" asp-page-handler="AddContributor" class="app-contributor-edit">
+                <form method="post" asp-page-handler="AddContributor" asp-fragment="@CDC.Web.Pages.SurveillanceProfiles.MaintainContributorsModel.PanelId" class="app-contributor-edit">
                     <input type="hidden" asp-for="ContributorId" />
                     <input type="hidden" asp-for="LookupUserName" />
                     <input type="hidden" asp-for="IsSsoUser" />
@@ -293,7 +293,7 @@
             @if (Model.EditContributorId.HasValue && Model.EditingContributor is not null)
             {
                 var contributor = Model.EditingContributor;
-                <form method="post" asp-page-handler="SaveContributor" class="app-contributor-edit govuk-!-margin-top-6">
+                <form method="post" asp-page-handler="SaveContributor" asp-fragment="@CDC.Web.Pages.SurveillanceProfiles.MaintainContributorsModel.PanelId" id="@CDC.Web.Pages.SurveillanceProfiles.MaintainContributorsModel.PanelId" data-app-focus-panel class="app-contributor-edit govuk-!-margin-top-6">
                     <input type="hidden" asp-for="ContributorId" />
                     <input type="hidden" asp-for="PageNumber" />
                     <input type="hidden" asp-for="PageSize" />
