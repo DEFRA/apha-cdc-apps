@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using CDC.Api.Domain.Entities;
@@ -278,17 +279,10 @@ internal static partial class PrioritisationScoreWorkbookBuilder
     // Writes a real .xlsx workbook; the cells are inline text, so Excel never evaluates one as a formula, whatever it starts with.
     private static byte[] WriteWorkbook(IReadOnlyList<HeaderCell> header, List<List<string>> rows)
     {
-        var headerFormats = new List<(string Back, bool White)>();
-
-        foreach (var headerCell in header)
-        {
-            var format = (BackColor(headerCell.Style), headerCell.Style == PostMitigationRisk);
-
-            if (!headerFormats.Contains(format))
-            {
-                headerFormats.Add(format);
-            }
-        }
+        var headerFormats = header
+            .Select(headerCell => (Back: BackColor(headerCell.Style), White: headerCell.Style == PostMitigationRisk))
+            .Distinct()
+            .ToList();
 
         using var stream = new MemoryStream();
 
@@ -312,10 +306,10 @@ internal static partial class PrioritisationScoreWorkbookBuilder
                 }
 
                 var style = (uint)(headerFormats.IndexOf((BackColor(headerCell.Style), white)) + 1);
-                headerRow.Append(CreateCell(column + 1, 1, style, runs));
+                headerRow.AppendChild(CreateCell(column + 1, 1, style, runs));
             }
 
-            sheetData.Append(headerRow);
+            sheetData.AppendChild(headerRow);
 
             for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
             {
@@ -323,18 +317,29 @@ internal static partial class PrioritisationScoreWorkbookBuilder
 
                 for (var column = 0; column < rows[rowIndex].Count; column++)
                 {
-                    row.Append(CreateCell(column + 1, rowIndex + 2, 0U, ParseRuns(rows[rowIndex][column], bold: false, white: false, size: BodyFontSize)));
+                    row.AppendChild(CreateCell(column + 1, rowIndex + 2, 0U, ParseRuns(rows[rowIndex][column], bold: false, white: false, size: BodyFontSize)));
                 }
 
-                sheetData.Append(row);
+                sheetData.AppendChild(row);
             }
 
             var worksheetPart = workbookPart.AddNewPart<WorksheetPart>();
             worksheetPart.Worksheet = new Worksheet(CreateColumns(header), sheetData);
-            workbookPart.Workbook = new Workbook(new Sheets(new Sheet { Id = workbookPart.GetIdOfPart(worksheetPart), SheetId = 1U, Name = "Sheet1" }));
+            workbookPart.Workbook = WithChild(
+                new Workbook(),
+                WithChild(new Sheets(), new Sheet { Id = workbookPart.GetIdOfPart(worksheetPart), SheetId = 1U, Name = "Sheet1" }));
         }
 
         return stream.ToArray();
+    }
+
+    // OpenXmlElement is itself an IEnumerable<OpenXmlElement>, so one child passed to a constructor or Append also fits the sequence overload.
+    private static T WithChild<T>(T parent, OpenXmlElement child)
+        where T : OpenXmlCompositeElement
+    {
+        parent.AppendChild(child);
+
+        return parent;
     }
 
     // Fonts 1 and 2 are the bold header fonts (black, white); fill 2 onwards are the header colours; format 0 is a body cell, then one per header colour.
@@ -342,34 +347,38 @@ internal static partial class PrioritisationScoreWorkbookBuilder
     {
         var fonts = new Fonts(CreateFont(bold: false, white: false), CreateFont(bold: true, white: false), CreateFont(bold: true, white: true));
         var fills = new Fills(
-            new Fill(new PatternFill { PatternType = PatternValues.None }),
-            new Fill(new PatternFill { PatternType = PatternValues.Gray125 }));
-        var formats = new CellFormats(CreateFormat(fontId: 0U, fillId: 0U, wrap: false));
+            WithChild(new Fill(), new PatternFill { PatternType = PatternValues.None }),
+            WithChild(new Fill(), new PatternFill { PatternType = PatternValues.Gray125 }));
+        var formats = WithChild(new CellFormats(), CreateFormat(fontId: 0U, fillId: 0U, wrap: false));
 
         foreach (var (back, white) in headerFormats)
         {
-            fills.Append(new Fill(new PatternFill(new ForegroundColor { Rgb = back }, new BackgroundColor { Indexed = 64U }) { PatternType = PatternValues.Solid }));
-            formats.Append(CreateFormat(white ? 2U : 1U, (uint)(fills.ChildElements.Count - 1), wrap: true));
+            fills.AppendChild(WithChild(new Fill(), new PatternFill(new ForegroundColor { Rgb = back }, new BackgroundColor { Indexed = 64U }) { PatternType = PatternValues.Solid }));
+            formats.AppendChild(CreateFormat(white ? 2U : 1U, (uint)(fills.ChildElements.Count - 1), wrap: true));
         }
 
         // Thin black borders round every cell, as the legacy table had.
         var borders = new Borders(
             new Border(new LeftBorder(), new RightBorder(), new TopBorder(), new BottomBorder(), new DiagonalBorder()),
             new Border(
-                new LeftBorder(new Color { Auto = true }) { Style = BorderStyleValues.Thin },
-                new RightBorder(new Color { Auto = true }) { Style = BorderStyleValues.Thin },
-                new TopBorder(new Color { Auto = true }) { Style = BorderStyleValues.Thin },
-                new BottomBorder(new Color { Auto = true }) { Style = BorderStyleValues.Thin },
+                ThinBorder<LeftBorder>(),
+                ThinBorder<RightBorder>(),
+                ThinBorder<TopBorder>(),
+                ThinBorder<BottomBorder>(),
                 new DiagonalBorder()));
 
         return new Stylesheet(
             fonts,
             fills,
             borders,
-            new CellStyleFormats(new CellFormat()),
+            WithChild(new CellStyleFormats(), new CellFormat()),
             formats,
-            new CellStyles(new CellStyle { Name = "Normal", FormatId = 0U, BuiltinId = 0U }));
+            WithChild(new CellStyles(), new CellStyle { Name = "Normal", FormatId = 0U, BuiltinId = 0U }));
     }
+
+    private static T ThinBorder<T>()
+        where T : BorderPropertiesType, new() =>
+        WithChild(new T { Style = BorderStyleValues.Thin }, new Color { Auto = true });
 
     private static Font CreateFont(bool bold, bool white)
     {
@@ -377,7 +386,7 @@ internal static partial class PrioritisationScoreWorkbookBuilder
 
         if (bold)
         {
-            font.Append(new Bold());
+            font.AppendChild(new Bold());
         }
 
         font.Append(new FontSize { Val = BodyFontSize }, new Color { Rgb = white ? "FFFFFFFF" : "FF000000" }, new FontName { Val = "Arial" });
@@ -387,16 +396,18 @@ internal static partial class PrioritisationScoreWorkbookBuilder
 
     // Cells are bottom aligned, as the legacy table cells were; only the header wraps.
     private static CellFormat CreateFormat(uint fontId, uint fillId, bool wrap) =>
-        new(new Alignment { Vertical = VerticalAlignmentValues.Bottom, WrapText = wrap })
-        {
-            FontId = fontId,
-            FillId = fillId,
-            BorderId = 1U,
-            ApplyFont = true,
-            ApplyFill = true,
-            ApplyBorder = true,
-            ApplyAlignment = true
-        };
+        WithChild(
+            new CellFormat
+            {
+                FontId = fontId,
+                FillId = fillId,
+                BorderId = 1U,
+                ApplyFont = true,
+                ApplyFill = true,
+                ApplyBorder = true,
+                ApplyAlignment = true
+            },
+            new Alignment { Vertical = VerticalAlignmentValues.Bottom, WrapText = wrap });
 
     private static Columns CreateColumns(IReadOnlyList<HeaderCell> header)
     {
@@ -405,7 +416,7 @@ internal static partial class PrioritisationScoreWorkbookBuilder
         for (var column = 0; column < header.Count; column++)
         {
             // Excel's column width is in characters of the default font, about 7 pixels each, plus 5 pixels of padding.
-            columns.Append(new Column { Min = (uint)(column + 1), Max = (uint)(column + 1), Width = Math.Round((header[column].Width - 5) / 7, 2), CustomWidth = true });
+            columns.AppendChild(new Column { Min = (uint)(column + 1), Max = (uint)(column + 1), Width = Math.Round((header[column].Width - 5) / 7, 2), CustomWidth = true });
         }
 
         return columns;
@@ -422,10 +433,22 @@ internal static partial class PrioritisationScoreWorkbookBuilder
         }
 
         // Plain text keeps the font of the cell format; text with italics or a smaller note needs its own font in every run.
+        var inline = new InlineString();
+
+        if (text.Count == 1 && !text[0].Italic && Math.Abs(text[0].Size - BodyFontSize) < FontSizeTolerance)
+        {
+            inline.AppendChild(new Text(text[0].Text) { Space = SpaceProcessingModeValues.Preserve });
+        }
+        else
+        {
+            foreach (var run in text)
+            {
+                inline.AppendChild(CreateRun(run));
+            }
+        }
+
         cell.DataType = CellValues.InlineString;
-        cell.InlineString = text.Count == 1 && !text[0].Italic && Math.Abs(text[0].Size - BodyFontSize) < FontSizeTolerance
-            ? new InlineString(new Text(text[0].Text) { Space = SpaceProcessingModeValues.Preserve })
-            : new InlineString(text.Select(CreateRun).ToArray());
+        cell.InlineString = inline;
 
         return cell;
     }
@@ -436,12 +459,12 @@ internal static partial class PrioritisationScoreWorkbookBuilder
 
         if (run.Bold)
         {
-            properties.Append(new Bold());
+            properties.AppendChild(new Bold());
         }
 
         if (run.Italic)
         {
-            properties.Append(new Italic());
+            properties.AppendChild(new Italic());
         }
 
         properties.Append(new FontSize { Val = run.Size }, new Color { Rgb = run.White ? "FFFFFFFF" : "FF000000" }, new RunFont { Val = "Arial" });
@@ -451,14 +474,14 @@ internal static partial class PrioritisationScoreWorkbookBuilder
 
     private static string ColumnName(int column)
     {
-        var name = string.Empty;
+        var name = new StringBuilder();
 
         for (var number = column; number > 0; number = (number - 1) / 26)
         {
-            name = (char)('A' + ((number - 1) % 26)) + name;
+            name.Insert(0, (char)('A' + ((number - 1) % 26)));
         }
 
-        return name;
+        return name.ToString();
     }
 
     // Titles, species and question names are stored with italic markup, which the legacy cells showed; any other markup is dropped.
