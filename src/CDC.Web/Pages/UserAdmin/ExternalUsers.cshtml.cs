@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using CDC.Common.Contracts;
+using CDC.Common.Validation;
 using CDC.Web.Authorization.Constants;
 using CDC.Web.Infrastructure;
 using CDC.Web.Models;
@@ -755,7 +756,7 @@ public class ExternalUsersModel : BreadcrumbPageModelBase
 
         /// <summary>Gets or sets the user's email address.</summary>
         [Required(ErrorMessage = "Enter the email address")]
-        [EmailAddress(ErrorMessage = "Enter an email address in the correct format e.g. name@example.com")]
+        [EmailAddressFormat]
         [StringLength(50, ErrorMessage = "The email address must be 50 characters or fewer")]
         public string EmailAddress { get; set; } = string.Empty;
 
