@@ -34,6 +34,11 @@ internal static partial class PrioritisationScoreWorkbookBuilder
     private const double CellWidth = 80;
     private const double TotalCellWidth = 120;
 
+    // Font sizes in points; sizes are compared within a tolerance, not exactly.
+    private const double BodyFontSize = 10;
+    private const double NoteFontSize = 9;
+    private const double FontSizeTolerance = 0.01;
+
     private const string CombinedRfiTitle = "Ranking of combined RFI scores ";
 
     private const string CombinedRfiNote =
@@ -299,11 +304,11 @@ internal static partial class PrioritisationScoreWorkbookBuilder
             {
                 var headerCell = header[column];
                 var white = headerCell.Style == PostMitigationRisk;
-                var runs = ParseRuns(headerCell.Text, bold: true, white, size: 10);
+                var runs = ParseRuns(headerCell.Text, bold: true, white, size: BodyFontSize);
 
                 if (headerCell.Note is not null)
                 {
-                    runs.Add(new TextRun(Truncate(WebUtility.HtmlDecode(headerCell.Note)), Italic: false, Bold: true, Size: 9, white));
+                    runs.Add(new TextRun(Truncate(WebUtility.HtmlDecode(headerCell.Note)), Italic: false, Bold: true, Size: NoteFontSize, white));
                 }
 
                 var style = (uint)(headerFormats.IndexOf((BackColor(headerCell.Style), white)) + 1);
@@ -318,7 +323,7 @@ internal static partial class PrioritisationScoreWorkbookBuilder
 
                 for (var column = 0; column < rows[rowIndex].Count; column++)
                 {
-                    row.Append(CreateCell(column + 1, rowIndex + 2, 0U, ParseRuns(rows[rowIndex][column], bold: false, white: false, size: 10)));
+                    row.Append(CreateCell(column + 1, rowIndex + 2, 0U, ParseRuns(rows[rowIndex][column], bold: false, white: false, size: BodyFontSize)));
                 }
 
                 sheetData.Append(row);
@@ -375,7 +380,7 @@ internal static partial class PrioritisationScoreWorkbookBuilder
             font.Append(new Bold());
         }
 
-        font.Append(new FontSize { Val = 10D }, new Color { Rgb = white ? "FFFFFFFF" : "FF000000" }, new FontName { Val = "Arial" });
+        font.Append(new FontSize { Val = BodyFontSize }, new Color { Rgb = white ? "FFFFFFFF" : "FF000000" }, new FontName { Val = "Arial" });
 
         return font;
     }
@@ -418,7 +423,7 @@ internal static partial class PrioritisationScoreWorkbookBuilder
 
         // Plain text keeps the font of the cell format; text with italics or a smaller note needs its own font in every run.
         cell.DataType = CellValues.InlineString;
-        cell.InlineString = text.Count == 1 && !text[0].Italic && text[0].Size == 10
+        cell.InlineString = text.Count == 1 && !text[0].Italic && Math.Abs(text[0].Size - BodyFontSize) < FontSizeTolerance
             ? new InlineString(new Text(text[0].Text) { Space = SpaceProcessingModeValues.Preserve })
             : new InlineString(text.Select(CreateRun).ToArray());
 
