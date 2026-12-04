@@ -134,13 +134,13 @@ public class PrioritisationVariablesApiServiceTests
     [Fact]
     public async Task ExportCategoryScoreDataAsync_ReturnsTheFileWithItsDispositionName()
     {
-        var handler = new RecordingHttpMessageHandler(HttpStatusCode.OK, "xlsx", "Welfare.xls");
+        var handler = new RecordingHttpMessageHandler(HttpStatusCode.OK, "xlsx", "Welfare.xlsx");
         var categoryId = Guid.NewGuid();
 
         var export = await CreateClient(handler).ExportCategoryScoreDataAsync(categoryId);
 
         Assert.NotNull(export);
-        Assert.Equal("Welfare.xls", export.FileName);
+        Assert.Equal("Welfare.xlsx", export.FileName);
         Assert.Equal("xlsx", Encoding.UTF8.GetString(export.Content));
         Assert.Equal($"/api/prioritisation-variables/categories/{categoryId}/score-data", handler.LastRequestUri!.AbsolutePath);
     }
@@ -152,7 +152,7 @@ public class PrioritisationVariablesApiServiceTests
 
         var export = await client.ExportCategoryScoreDataAsync(Guid.NewGuid());
 
-        Assert.Equal("ScoreData.xls", export!.FileName);
+        Assert.Equal("ScoreData.xlsx", export!.FileName);
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public class PrioritisationVariablesApiServiceTests
 
         var export = await CreateClient(handler).ExportNormalisedScoresAsync();
 
-        Assert.Equal("NormalisedScoreSummary.xls", export.FileName);
+        Assert.Equal("NormalisedScoreSummary.xlsx", export.FileName);
         Assert.Equal("/api/prioritisation-variables/normalised-scores", handler.LastRequestUri!.AbsolutePath);
     }
 

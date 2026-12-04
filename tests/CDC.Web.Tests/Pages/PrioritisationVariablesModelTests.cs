@@ -415,8 +415,8 @@ public class PrioritisationVariablesModelTests
         var result = await model.OnGetExportScoreDataAsync(CancellationToken.None);
 
         var file = Assert.IsType<FileContentResult>(result);
-        Assert.Equal("application/ms-excel", file.ContentType);
-        Assert.Equal("Category.xls", file.FileDownloadName);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.ContentType);
+        Assert.Equal("Category.xlsx", file.FileDownloadName);
     }
 
     [Fact]
@@ -496,7 +496,7 @@ public class PrioritisationVariablesModelTests
         var result = await model.OnGetExportNormalisedScoresAsync(CancellationToken.None);
 
         var file = Assert.IsType<FileContentResult>(result);
-        Assert.Equal("NormalisedScoreSummary.xls", file.FileDownloadName);
+        Assert.Equal("NormalisedScoreSummary.xlsx", file.FileDownloadName);
     }
 
     [Fact]

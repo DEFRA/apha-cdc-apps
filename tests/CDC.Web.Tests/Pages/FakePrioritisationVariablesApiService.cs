@@ -109,13 +109,13 @@ internal sealed class FakePrioritisationVariablesApiService(
         }
 
         return Task.FromResult(_categories.Any(category => category.Id == categoryId)
-            ? new PrioritisationScoreExport("xlsx"u8.ToArray(), "Category.xls")
+            ? new PrioritisationScoreExport("xlsx"u8.ToArray(), "Category.xlsx")
             : null);
     }
 
     public Task<PrioritisationScoreExport> ExportNormalisedScoresAsync(CancellationToken cancellationToken = default) =>
         ThrowOnExport is not null
             ? Task.FromException<PrioritisationScoreExport>(ThrowOnExport)
-            : Task.FromResult(new PrioritisationScoreExport("xlsx"u8.ToArray(), "NormalisedScoreSummary.xls"));
+            : Task.FromResult(new PrioritisationScoreExport("xlsx"u8.ToArray(), "NormalisedScoreSummary.xlsx"));
 }
 

@@ -151,7 +151,7 @@ public class PrioritisationVariablesControllerTests
     [Fact]
     public async Task ExportCategoryScoreData_ReturnsExcelFile()
     {
-        var export = new PrioritisationWorkbookExport("Welfare.xls", [1, 2, 3]);
+        var export = new PrioritisationWorkbookExport("Welfare.xlsx", [1, 2, 3]);
         mediator
             .Setup(sender => sender.Send(
                 It.Is<ExportCategoryScoreDataQuery>(query => query.CategoryId == CriterionId),
@@ -161,8 +161,8 @@ public class PrioritisationVariablesControllerTests
         var response = await CreateController().ExportCategoryScoreData(CriterionId, CancellationToken.None);
 
         var file = response.Should().BeOfType<FileContentResult>().Subject;
-        file.ContentType.Should().Be("application/ms-excel");
-        file.FileDownloadName.Should().Be("Welfare.xls");
+        file.ContentType.Should().Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        file.FileDownloadName.Should().Be("Welfare.xlsx");
         file.FileContents.Should().Equal(export.Content);
     }
 
@@ -181,14 +181,14 @@ public class PrioritisationVariablesControllerTests
     [Fact]
     public async Task ExportNormalisedScores_ReturnsExcelFile()
     {
-        var export = new PrioritisationWorkbookExport("NormalisedScoreSummary.xls", [4, 5]);
+        var export = new PrioritisationWorkbookExport("NormalisedScoreSummary.xlsx", [4, 5]);
         mediator
             .Setup(sender => sender.Send(It.IsAny<ExportNormalisedScoresQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(export));
 
         var response = await CreateController().ExportNormalisedScores(CancellationToken.None);
 
-        response.Should().BeOfType<FileContentResult>().Which.FileDownloadName.Should().Be("NormalisedScoreSummary.xls");
+        response.Should().BeOfType<FileContentResult>().Which.FileDownloadName.Should().Be("NormalisedScoreSummary.xlsx");
     }
 
     private static ProblemDetails AssertProblem(IActionResult result, int expectedStatusCode)

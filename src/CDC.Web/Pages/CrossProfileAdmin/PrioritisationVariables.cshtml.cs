@@ -51,7 +51,7 @@ public class PrioritisationVariablesModel(
     /// <summary>The model state key for a Excel export failure, linked to the export buttons.</summary>
     public const string ExportErrorKey = "Export";
 
-    private const string ExcelContentType = "application/ms-excel";
+    private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private const int MaxCriterionNameLength = 255;
 

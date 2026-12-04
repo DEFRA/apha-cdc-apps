@@ -1,26 +1,34 @@
 using System.Globalization;
 using System.Net;
-using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
 using CDC.Api.Domain.Entities;
 using CDC.Api.Features.DiseaseRanking;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
 
 namespace CDC.Api.Features.PrioritisationVariables;
 
 /// <summary>
 /// Builds the "Export score data" and "Export normalised scores (all categories)" Excel files. Ports the legacy
 /// <c>MaintainPrioritisationVariables.BuildScoreDataTable</c> and <c>BuildSummaryDataTable</c>, which wrote the same
-/// columns, rows and category header colours to an HTML table served as an Excel file.
+/// columns, rows and category header colours. The legacy page served an HTML table named .xls, which current Excel
+/// opens only after a "file format and extension don't match" warning, so these are real .xlsx workbooks.
 /// </summary>
 internal static partial class PrioritisationScoreWorkbookBuilder
 {
-    /// <summary>The content type the legacy page served its Excel export with.</summary>
-    public const string ContentType = "application/ms-excel";
+    /// <summary>The content type of an .xlsx workbook.</summary>
+    public const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    /// <summary>The legacy summary export's file name, with an .xls extension.</summary>
-    public const string NormalisedScoresFileName = "NormalisedScoreSummary.xls";
+    /// <summary>The summary export's file name.</summary>
+    public const string NormalisedScoresFileName = "NormalisedScoreSummary.xlsx";
 
     private const string General = "general";
+    private const string PostMitigationRisk = "post mitigation risk";
+
+    // Excel stores at most this many characters in a cell and reports a damaged file for more.
+    private const int MaxCellLength = 32767;
 
     // Legacy cell widths, in pixels.
     private const double CellWidth = 80;
@@ -35,9 +43,6 @@ internal static partial class PrioritisationScoreWorkbookBuilder
 
     private const string CombinedRfiPlusRiskNote =
         "(calculated by adding scores for public health, welfare, wider society, international trade and post mitigation risk and then ranking this overall total)";
-
-    // Characters that make Excel treat a cell as a formula.
-    private static readonly char[] FormulaPrefixes = ['=', '+', '-', '@'];
 
     private static readonly string[] ProfileHeaders =
         ["Disease / Issue", "Version number", "Profiled species", "Published / Draft", "Profile status", "Standard / Scenario"];
@@ -265,94 +270,250 @@ internal static partial class PrioritisationScoreWorkbookBuilder
 
     private static string Format(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-    // The legacy page rendered an ASP.NET Table to HTML and served it to Excel as a .xls file.
+    // Writes a real .xlsx workbook; the cells are inline text, so Excel never evaluates one as a formula, whatever it starts with.
     private static byte[] WriteWorkbook(IReadOnlyList<HeaderCell> header, List<List<string>> rows)
     {
-        var html = new StringBuilder("<html><head><meta charset=\"utf-8\"></head><body><table border=\"1\" style=\"border-collapse:collapse\"><tr>");
+        var headerFormats = new List<(string Back, bool White)>();
 
         foreach (var headerCell in header)
         {
-            var foreColor = headerCell.Style == "post mitigation risk" ? "White" : "Black";
+            var format = (BackColor(headerCell.Style), headerCell.Style == PostMitigationRisk);
 
-            // A td, as the legacy TableCell was: Excel bottom-aligns it, where a th would be centred.
-            html.Append(CultureInfo.InvariantCulture,
-                $"<td style=\"width:{headerCell.Width}px;background-color:{BackColor(headerCell.Style)};color:{foreColor};font-family:Arial;font-size:10pt;font-weight:bold;white-space:normal;vertical-align:bottom\">")
-                .Append(ToCellHtml(headerCell.Text));
-
-            if (headerCell.Note is not null)
+            if (!headerFormats.Contains(format))
             {
-                html.Append("<span style=\"font-size:12px\">").Append(WebUtility.HtmlEncode(headerCell.Note)).Append("</span>");
+                headerFormats.Add(format);
             }
-
-            html.Append("</td>");
         }
 
-        html.Append("</tr>");
+        using var stream = new MemoryStream();
 
-        foreach (var row in rows)
+        using (var document = SpreadsheetDocument.Create(stream, SpreadsheetDocumentType.Workbook))
         {
-            html.Append("<tr>");
+            var workbookPart = document.AddWorkbookPart();
+            workbookPart.AddNewPart<WorkbookStylesPart>().Stylesheet = CreateStylesheet(headerFormats);
 
-            foreach (var value in row)
+            var sheetData = new SheetData();
+            var headerRow = new Row { RowIndex = 1U };
+
+            for (var column = 0; column < header.Count; column++)
             {
-                // Excel evaluates imported cell text that starts with these characters as a formula unless it is forced to text.
-                var text = Clean(value);
-                var textFormat = text.Length > 0 && FormulaPrefixes.Contains(text[0]) ? "mso-number-format:'\\@';" : string.Empty;
-                html.Append(CultureInfo.InvariantCulture, $"<td style=\"width:{CellWidth}px;{textFormat}font-family:Arial;font-size:10pt;white-space:nowrap;vertical-align:bottom\">")
-                    .Append(ToCellHtml(value))
-                    .Append("</td>");
+                var headerCell = header[column];
+                var white = headerCell.Style == PostMitigationRisk;
+                var runs = ParseRuns(headerCell.Text, bold: true, white, size: 10);
+
+                if (headerCell.Note is not null)
+                {
+                    runs.Add(new TextRun(Truncate(WebUtility.HtmlDecode(headerCell.Note)), Italic: false, Bold: true, Size: 9, white));
+                }
+
+                var style = (uint)(headerFormats.IndexOf((BackColor(headerCell.Style), white)) + 1);
+                headerRow.Append(CreateCell(column + 1, 1, style, runs));
             }
 
-            html.Append("</tr>");
+            sheetData.Append(headerRow);
+
+            for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+            {
+                var row = new Row { RowIndex = (uint)(rowIndex + 2) };
+
+                for (var column = 0; column < rows[rowIndex].Count; column++)
+                {
+                    row.Append(CreateCell(column + 1, rowIndex + 2, 0U, ParseRuns(rows[rowIndex][column], bold: false, white: false, size: 10)));
+                }
+
+                sheetData.Append(row);
+            }
+
+            var worksheetPart = workbookPart.AddNewPart<WorksheetPart>();
+            worksheetPart.Worksheet = new Worksheet(CreateColumns(header), sheetData);
+            workbookPart.Workbook = new Workbook(new Sheets(new Sheet { Id = workbookPart.GetIdOfPart(worksheetPart), SheetId = 1U, Name = "Sheet1" }));
         }
 
-        html.Append("</table></body></html>");
+        return stream.ToArray();
+    }
 
-        return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(html.ToString())];
+    // Fonts 1 and 2 are the bold header fonts (black, white); fill 2 onwards are the header colours; format 0 is a body cell, then one per header colour.
+    private static Stylesheet CreateStylesheet(List<(string Back, bool White)> headerFormats)
+    {
+        var fonts = new Fonts(CreateFont(bold: false, white: false), CreateFont(bold: true, white: false), CreateFont(bold: true, white: true));
+        var fills = new Fills(
+            new Fill(new PatternFill { PatternType = PatternValues.None }),
+            new Fill(new PatternFill { PatternType = PatternValues.Gray125 }));
+        var formats = new CellFormats(CreateFormat(fontId: 0U, fillId: 0U, wrap: false));
+
+        foreach (var (back, white) in headerFormats)
+        {
+            fills.Append(new Fill(new PatternFill(new ForegroundColor { Rgb = back }, new BackgroundColor { Indexed = 64U }) { PatternType = PatternValues.Solid }));
+            formats.Append(CreateFormat(white ? 2U : 1U, (uint)(fills.ChildElements.Count - 1), wrap: true));
+        }
+
+        // Thin black borders round every cell, as the legacy table had.
+        var borders = new Borders(
+            new Border(new LeftBorder(), new RightBorder(), new TopBorder(), new BottomBorder(), new DiagonalBorder()),
+            new Border(
+                new LeftBorder(new Color { Auto = true }) { Style = BorderStyleValues.Thin },
+                new RightBorder(new Color { Auto = true }) { Style = BorderStyleValues.Thin },
+                new TopBorder(new Color { Auto = true }) { Style = BorderStyleValues.Thin },
+                new BottomBorder(new Color { Auto = true }) { Style = BorderStyleValues.Thin },
+                new DiagonalBorder()));
+
+        return new Stylesheet(
+            fonts,
+            fills,
+            borders,
+            new CellStyleFormats(new CellFormat()),
+            formats,
+            new CellStyles(new CellStyle { Name = "Normal", FormatId = 0U, BuiltinId = 0U }));
+    }
+
+    private static Font CreateFont(bool bold, bool white)
+    {
+        var font = new Font();
+
+        if (bold)
+        {
+            font.Append(new Bold());
+        }
+
+        font.Append(new FontSize { Val = 10D }, new Color { Rgb = white ? "FFFFFFFF" : "FF000000" }, new FontName { Val = "Arial" });
+
+        return font;
+    }
+
+    // Cells are bottom aligned, as the legacy table cells were; only the header wraps.
+    private static CellFormat CreateFormat(uint fontId, uint fillId, bool wrap) =>
+        new(new Alignment { Vertical = VerticalAlignmentValues.Bottom, WrapText = wrap })
+        {
+            FontId = fontId,
+            FillId = fillId,
+            BorderId = 1U,
+            ApplyFont = true,
+            ApplyFill = true,
+            ApplyBorder = true,
+            ApplyAlignment = true
+        };
+
+    private static Columns CreateColumns(IReadOnlyList<HeaderCell> header)
+    {
+        var columns = new Columns();
+
+        for (var column = 0; column < header.Count; column++)
+        {
+            // Excel's column width is in characters of the default font, about 7 pixels each, plus 5 pixels of padding.
+            columns.Append(new Column { Min = (uint)(column + 1), Max = (uint)(column + 1), Width = Math.Round((header[column].Width - 5) / 7, 2), CustomWidth = true });
+        }
+
+        return columns;
+    }
+
+    private static Cell CreateCell(int column, int row, uint style, List<TextRun> runs)
+    {
+        var cell = new Cell { CellReference = $"{ColumnName(column)}{row}", StyleIndex = style };
+        var text = runs.Where(run => run.Text.Length > 0).ToList();
+
+        if (text.Count == 0)
+        {
+            return cell;
+        }
+
+        // Plain text keeps the font of the cell format; text with italics or a smaller note needs its own font in every run.
+        cell.DataType = CellValues.InlineString;
+        cell.InlineString = text.Count == 1 && !text[0].Italic && text[0].Size == 10
+            ? new InlineString(new Text(text[0].Text) { Space = SpaceProcessingModeValues.Preserve })
+            : new InlineString(text.Select(CreateRun).ToArray());
+
+        return cell;
+    }
+
+    private static Run CreateRun(TextRun run)
+    {
+        var properties = new RunProperties();
+
+        if (run.Bold)
+        {
+            properties.Append(new Bold());
+        }
+
+        if (run.Italic)
+        {
+            properties.Append(new Italic());
+        }
+
+        properties.Append(new FontSize { Val = run.Size }, new Color { Rgb = run.White ? "FFFFFFFF" : "FF000000" }, new RunFont { Val = "Arial" });
+
+        return new Run(properties, new Text(run.Text) { Space = SpaceProcessingModeValues.Preserve });
+    }
+
+    private static string ColumnName(int column)
+    {
+        var name = string.Empty;
+
+        for (var number = column; number > 0; number = (number - 1) / 26)
+        {
+            name = (char)('A' + ((number - 1) % 26)) + name;
+        }
+
+        return name;
     }
 
     // Titles, species and question names are stored with italic markup, which the legacy cells showed; any other markup is dropped.
-    private static string ToCellHtml(string value)
+    private static List<TextRun> ParseRuns(string value, bool bold, bool white, double size)
     {
-        var html = new StringBuilder();
+        var runs = new List<TextRun>();
+        var italic = false;
         var position = 0;
 
         foreach (var tag in MarkupRegex().Matches(value).Cast<Match>())
         {
-            html.Append(WebUtility.HtmlEncode(WebUtility.HtmlDecode(value[position..tag.Index])));
+            runs.Add(new TextRun(WebUtility.HtmlDecode(value[position..tag.Index]), italic, bold, size, white));
             position = tag.Index + tag.Length;
 
-            var italic = ItalicTagRegex().Match(tag.Value);
+            var italicTag = ItalicTagRegex().Match(tag.Value);
 
-            if (italic.Success)
+            if (italicTag.Success)
             {
-                html.Append(italic.Groups[1].Length > 0 ? "</i>" : "<i>");
+                italic = italicTag.Groups[1].Length == 0;
             }
         }
 
-        return html.Append(WebUtility.HtmlEncode(WebUtility.HtmlDecode(value[position..]))).ToString();
+        runs.Add(new TextRun(WebUtility.HtmlDecode(value[position..]), italic, bold, size, white));
+
+        // Excel rejects control characters XML cannot hold, and text longer than a cell can store.
+        var remaining = MaxCellLength;
+
+        for (var index = 0; index < runs.Count; index++)
+        {
+            var text = Truncate(runs[index].Text, remaining);
+            remaining -= text.Length;
+            runs[index] = runs[index] with { Text = text };
+        }
+
+        return runs;
     }
 
-    // The text of a cell without markup, as Excel reads it.
-    private static string Clean(string value) => WebUtility.HtmlDecode(MarkupRegex().Replace(value, string.Empty));
+    private static string Truncate(string text, int maxLength = MaxCellLength)
+    {
+        var clean = new string([.. text.Where(character => XmlConvert.IsXmlChar(character) || char.IsSurrogate(character))]);
 
+        return clean.Length > maxLength ? clean[..maxLength] : clean;
+    }
     // The legacy category header colours.
     private static string BackColor(string style) => style switch
     {
-        "international trade" => "rgb(255,255,189)",
-        "wider society" => "rgb(153,204,255)",
-        "welfare" => "rgb(193,255,193)",
-        "public health" => "rgb(255,153,204)",
-        "post mitigation risk" => "rgb(0,0,0)",
-        General => "rgb(200,200,200)",
-        _ => "rgb(102,102,0)"
+        "international trade" => "FFFFFFBD",
+        "wider society" => "FF99CCFF",
+        "welfare" => "FFC1FFC1",
+        "public health" => "FFFF99CC",
+        PostMitigationRisk => "FF000000",
+        General => "FFC8C8C8",
+        _ => "FF666600"
     };
 
     private static string BuildFileName(string categoryName)
     {
         var safeName = new string([.. categoryName.Where(character => char.IsLetterOrDigit(character) || character is ' ' or '-' or '_')]).Trim();
 
-        return $"{(safeName.Length == 0 ? "ScoreData" : safeName)}.xls";
+        return $"{(safeName.Length == 0 ? "ScoreData" : safeName)}.xlsx";
     }
 
     [GeneratedRegex("<.*?>", RegexOptions.Singleline)]
@@ -362,6 +523,8 @@ internal static partial class PrioritisationScoreWorkbookBuilder
     private static partial Regex ItalicTagRegex();
 
     private sealed record HeaderCell(string Text, string Style, string? Note = null, double Width = CellWidth);
+
+    private sealed record TextRun(string Text, bool Italic, bool Bold, double Size, bool White);
 
     private sealed record ExportRow(ScoreDataProfile Profile, ScoreDataProfileVersion Version, Guid SpeciesId, string SpeciesName)
     {
