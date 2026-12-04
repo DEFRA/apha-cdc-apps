@@ -1,9 +1,12 @@
 using CDC.Api.Application;
 using CDC.Api.Domain.Common;
 using CDC.Api.Domain.Entities;
+using CDC.Api.Domain.Exceptions;
 using CDC.Api.Features.ProfileManagement;
 using CDC.Api.Features.ProfileManagement.Commands;
 using CDC.Api.Features.ProfileManagement.Interfaces;
+using CDC.Api.Features.ProfileSearch.Dtos;
+using CDC.Api.Features.ProfileSearch.Interfaces;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -13,12 +16,43 @@ namespace CDC.Api.Tests.ProfileManagement;
 public class ProfileManagementServiceTests
 {
     private readonly Mock<IProfileManagementRepository> repository = new(MockBehavior.Strict);
+    private readonly Mock<IProfileRepository> profileRepository = new();
+
+    public ProfileManagementServiceTests() => GivenStoredProfiles();
 
     private CDC.Api.Features.ProfileManagement.ProfileManagementService CreateService(IUserContext? userContext = null) =>
         new(
             repository.Object,
+            profileRepository.Object,
             userContext ?? ManageProfileLinkVisibilityTests.TestUserContext.ProfileEditor,
             NullLogger<CDC.Api.Features.ProfileManagement.ProfileManagementService>.Instance);
+
+    private void GivenStoredProfiles(params ProfileSearchResultDto[] profiles) =>
+        profileRepository
+            .Setup(repo => repo.GetAllProfilesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profiles);
+
+    private static ProfileSearchResultDto StoredProfile(Guid id, string title, params ProfileScenarioDto[] scenarios) => new()
+    {
+        Id = id,
+        Title = title,
+        Status = "Published",
+        CreatedAtUtc = DateTime.UtcNow,
+        ModifiedAtUtc = DateTime.UtcNow,
+        IsPublic = false,
+        AffectedSpecies = [],
+        PublishedVersions = [],
+        DraftVersions = [],
+        WhatIfScenarios = scenarios
+    };
+
+    private static ProfileScenarioDto StoredScenario(Guid id, string scenarioTitle) => new()
+    {
+        ScenarioId = id,
+        ScenarioTitle = scenarioTitle,
+        PublishedVersions = [],
+        DraftVersions = []
+    };
 
     [Fact]
     public async Task GetProfileAttributes_ReturnsNull_WhenRepositoryReturnsNull()

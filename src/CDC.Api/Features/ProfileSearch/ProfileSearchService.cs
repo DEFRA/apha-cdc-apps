@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text.RegularExpressions;
 using CDC.Api.Application;
 using CDC.Api.Features.ProfileSearch.Dtos;
 using CDC.Api.Features.ProfileSearch.Interfaces;
@@ -13,7 +11,7 @@ namespace CDC.Api.Features.ProfileSearch;
 /// </summary>
 /// <param name="repository">Profile data access.</param>
 /// <param name="userContext">The signed-in user, whose assignments to profiles decide the "Display my own profiles only" filter.</param>
-public sealed partial class ProfileSearchService(IProfileRepository repository, IUserContext userContext) : IProfileSearchService
+public sealed class ProfileSearchService(IProfileRepository repository, IUserContext userContext) : IProfileSearchService
 {
     /// <inheritdoc />
     public bool CanFilterToMyProfiles => userContext.AssignedProfileIds.Count > 0;
@@ -112,8 +110,8 @@ public sealed partial class ProfileSearchService(IProfileRepository repository, 
             return true;
         }
 
-        var visibleTitle = ToVisibleText(title);
-        var visibleSearch = ToVisibleText(searchText);
+        var visibleTitle = ProfileTitleText.ToVisibleText(title);
+        var visibleSearch = ProfileTitleText.ToVisibleText(searchText);
 
         var words = searchForType == SearchForType.AllWords
             ? visibleSearch.Split(' ', StringSplitOptions.RemoveEmptyEntries)
@@ -121,25 +119,6 @@ public sealed partial class ProfileSearchService(IProfileRepository repository, 
 
         return words.All(word => visibleTitle.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
-
-    // Line breaks and paragraph ends separate words; every other tag (em, i, sub...) sits inside one, so it is removed without a gap.
-    private static string ToVisibleText(string text)
-    {
-        var spaced = WordBreakTagRegex().Replace(text, " ");
-        var withoutTags = AnyTagRegex().Replace(spaced, string.Empty);
-
-        return WhitespaceRegex().Replace(WebUtility.HtmlDecode(withoutTags), " ").Trim();
-    }
-
-    [GeneratedRegex(@"<br\s*/?>|</p\s*>", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex WordBreakTagRegex();
-
-    [GeneratedRegex("<[^>]*>", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex AnyTagRegex();
-
-    // \s covers the non-breaking space that &nbsp; decodes to.
-    [GeneratedRegex(@"\s+", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex WhitespaceRegex();
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ProfileSearchResultDto>> GetProfilesByLetterAsync(

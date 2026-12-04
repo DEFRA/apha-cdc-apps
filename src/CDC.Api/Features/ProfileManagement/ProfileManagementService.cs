@@ -1,9 +1,11 @@
 using CDC.Api.Application;
 using CDC.Api.Domain.Common;
+using CDC.Api.Domain.Exceptions;
 using CDC.Api.Features.ProfileManagement.Commands;
 using CDC.Api.Features.ProfileManagement.Dtos;
 using CDC.Api.Features.ProfileManagement.Interfaces;
 using CDC.Api.Features.ProfileManagement.Mapping;
+using CDC.Api.Features.ProfileSearch.Interfaces;
 using CDC.Common.Contracts;
 using ReviewType = CDC.Api.Domain.Entities.ReviewType;
 
@@ -15,10 +17,12 @@ namespace CDC.Api.Features.ProfileManagement;
 /// returns.
 /// </summary>
 /// <param name="repository">Profile management data access.</param>
+/// <param name="profileRepository">Reads every profile's title, so a new or changed title can be checked against the others.</param>
 /// <param name="userContext">The current user's profile-authoring role flags.</param>
 /// <param name="logger">Structured logger.</param>
 public sealed class ProfileManagementService(
     IProfileManagementRepository repository,
+    IProfileRepository profileRepository,
     IUserContext userContext,
     ILogger<ProfileManagementService> logger)
     : IProfileManagementService
@@ -26,10 +30,18 @@ public sealed class ProfileManagementService(
     /// <summary>The legacy <c>Profile.Save</c> message when the user may not edit a profile.</summary>
     public const string EditNotPermittedMessage = "You do not have permission to edit profile data.";
 
+    /// <summary>What <c>spiProfile</c> says when a profile title is already in use, which the page shows as it was shown in legacy.</summary>
+    public const string ProfileTitleInUseMessage = "The profile title is already in use for a different profile";
+
+    /// <summary>What <c>spiProfile</c> says when a scenario title is already in use by another scenario of the same profile.</summary>
+    public const string ScenarioTitleInUseMessage = "The scenario title is already in use for a different scenario belonging to the same profile";
+
     /// <inheritdoc />
     public async Task<CreateProfileResultDto> CreateProfileAsync(CreateProfileCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+
+        await EnsureTitleIsNotInUseAsync(command, cancellationToken);
 
         var result = await repository.CreateProfileAsync(command, cancellationToken);
         logger.CreatedProfile(result.NewProfileId);
@@ -52,10 +64,77 @@ public sealed class ProfileManagementService(
             return Result.Forbidden<UpdateProfileAttributesResultDto>(EditNotPermittedMessage);
         }
 
+        await EnsureTitleIsNotInUseAsync(command, cancellationToken);
+
         var newLastUpdated = await repository.UpdateProfileAttributesAsync(command, cancellationToken);
         logger.UpdatedProfileAttributes(command.Id);
 
         return Result.Success(new UpdateProfileAttributesResultDto { NewLastUpdated = newLastUpdated });
+    }
+
+    // spiProfile and spuProfile refuse a title only when it equals another's exactly as stored. Stored titles are HTML the legacy editor
+    // wrapped in a paragraph (<p>Aujeszky's Disease</p>), and the page's editor sends the title without it, so a duplicate was never caught.
+    // The titles are compared as a reader sees them instead; the procedures still refuse an exact duplicate.
+    private async Task EnsureTitleIsNotInUseAsync(CreateProfileCommand command, CancellationToken cancellationToken)
+    {
+        var isScenario = command.ParentId != Guid.Empty;
+        var title = isScenario ? command.ScenarioTitle : command.Title;
+
+        if (ProfileTitleText.ToVisibleText(title).Length == 0)
+        {
+            return;
+        }
+
+        var profiles = await profileRepository.GetAllProfilesAsync(cancellationToken);
+
+        var inUse = isScenario
+            ? profiles.FirstOrDefault(profile => profile.Id == command.ParentId)?.WhatIfScenarios
+                .Any(scenario => scenario.ScenarioId != command.Id && ProfileTitleText.AreSame(scenario.ScenarioTitle, title)) == true
+            : profiles.Any(profile => profile.Id != command.Id && ProfileTitleText.AreSame(profile.Title, title));
+
+        if (inUse)
+        {
+            throw new ProfileTitleRefusedException(isScenario ? ScenarioTitleInUseMessage : ProfileTitleInUseMessage);
+        }
+    }
+
+    // Only a title that has changed is checked, so a profile that already shares its title with another (from before this check) can
+    // still have its species changed and be saved.
+    private async Task EnsureTitleIsNotInUseAsync(UpdateProfileAttributesCommand command, CancellationToken cancellationToken)
+    {
+        var hasTitle = ProfileTitleText.ToVisibleText(command.Title).Length > 0;
+        var hasScenarioTitle = ProfileTitleText.ToVisibleText(command.ScenarioTitle).Length > 0;
+
+        if (!hasTitle && !hasScenarioTitle)
+        {
+            return;
+        }
+
+        var profiles = await profileRepository.GetAllProfilesAsync(cancellationToken);
+
+        if (hasTitle)
+        {
+            var current = profiles.FirstOrDefault(profile => profile.Id == command.Id);
+            var changed = current is null || !ProfileTitleText.AreSame(current.Title, command.Title);
+
+            if (changed && profiles.Any(profile => profile.Id != command.Id && ProfileTitleText.AreSame(profile.Title, command.Title)))
+            {
+                throw new ProfileTitleRefusedException(ProfileTitleInUseMessage);
+            }
+        }
+
+        if (hasScenarioTitle)
+        {
+            var parent = profiles.FirstOrDefault(profile => profile.WhatIfScenarios.Any(scenario => scenario.ScenarioId == command.Id));
+            var current = parent?.WhatIfScenarios.First(scenario => scenario.ScenarioId == command.Id);
+            var changed = current is null || !ProfileTitleText.AreSame(current.ScenarioTitle, command.ScenarioTitle);
+
+            if (changed && parent is not null && parent.WhatIfScenarios.Any(scenario =>
+                    scenario.ScenarioId != command.Id && ProfileTitleText.AreSame(scenario.ScenarioTitle, command.ScenarioTitle)))
+            {
+                throw new ProfileTitleRefusedException(ScenarioTitleInUseMessage);
+            }
+        }
     }
 
     /// <inheritdoc />
