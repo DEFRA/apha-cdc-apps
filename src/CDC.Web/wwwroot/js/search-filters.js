@@ -93,10 +93,6 @@
 
             $results.innerHTML = await response.text();
 
-            if (typeof window.initFiltersToggles === 'function') {
-                window.initFiltersToggles($results);
-            }
-
             if ($pageLink || window.location.search) {
                 // The address follows the page shown, as it did when the link loaded a whole page, so a refresh, or
                 // coming back from a profile, lands on the same page of the same search. An address that carries a

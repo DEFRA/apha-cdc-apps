@@ -1407,6 +1407,36 @@ hr.govuk-section-break.app-audit-trail-details-separator {
   color: #fff;
 }
 
+/* The toggles are <details> summaries that reuse the button-as-link styling here, so the browser exposes
+   the open state itself. The marker is hidden, and the label is swapped by which state the <details> is in. */
+summary.app-species-filter__toggle,
+summary.app-filters__toggle {
+  display: flex;
+  width: fit-content;
+  list-style: none;
+}
+
+summary.app-species-filter__toggle::-webkit-details-marker,
+summary.app-filters__toggle::-webkit-details-marker {
+  display: none;
+}
+
+.app-disclosure__open {
+  display: none;
+}
+
+details[open] > summary .app-disclosure__open {
+  display: inline;
+}
+
+details[open] > summary .app-disclosure__closed {
+  display: none;
+}
+
+details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
+  transform: rotate(180deg);
+}
+
 /* Filters toggle ("More filters" / "Hide filters"): shows/hides the advanced search filters
    without a page reload. Reuses the app-tree__toggle-all button reset/focus styling. */
 .app-filters__toggle {
