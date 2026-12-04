@@ -19,6 +19,9 @@ public class MaintainContributorsModel : PageModel
 {
     private const string PageRoute = "/SurveillanceProfiles/MaintainContributors";
 
+    /// <summary>The id of the Add and Edit panel, named in the address that opens it so the page scrolls to it and focuses its heading.</summary>
+    public const string PanelId = "contributor-panel";
+
     private static readonly Action<ILogger, Guid, Exception?> LogProfileNotFoundMessage =
         LoggerMessage.Define<Guid>(
             LogLevel.Warning,
@@ -465,13 +468,13 @@ public class MaintainContributorsModel : PageModel
     public string? BuildPageUrl(int page) =>
         Url.Page(PageRoute, new { ProfileId, PageSize, PageNumber = page });
 
-    /// <summary>Builds the querystring URL that opens the "Add profile contributor" panel.</summary>
+    /// <summary>Builds the querystring URL that opens the "Add profile contributor" panel, with the panel's id so the page scrolls to it.</summary>
     public string? BuildAddUrl() =>
-        Url.Page(PageRoute, new { ProfileId, PageSize, PageNumber, AddContributor = true });
+        Url.Page(PageRoute, null, new { ProfileId, PageSize, PageNumber, AddContributor = true }, null, null, PanelId);
 
-    /// <summary>Builds the querystring URL that opens the "Edit profile contributor" panel for one row.</summary>
+    /// <summary>Builds the querystring URL that opens the "Edit profile contributor" panel for one row, with the panel's id so the page scrolls to it.</summary>
     public string? BuildEditUrl(Guid contributorId) =>
-        Url.Page(PageRoute, new { ProfileId, PageSize, PageNumber, EditContributorId = contributorId });
+        Url.Page(PageRoute, null, new { ProfileId, PageSize, PageNumber, EditContributorId = contributorId }, null, null, PanelId);
 
     /// <summary>Builds the querystring URL that closes the "Edit profile contributor" panel.</summary>
     public string? BuildCloseEditUrl() =>
