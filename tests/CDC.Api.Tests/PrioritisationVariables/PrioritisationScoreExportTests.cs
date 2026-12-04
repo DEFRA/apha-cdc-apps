@@ -1,6 +1,3 @@
-using System.Net;
-using System.Text;
-using System.Text.RegularExpressions;
 using CDC.Api.Domain.Common;
 using CDC.Api.Domain.Entities;
 using CDC.Api.Features.DiseaseRanking.Interfaces;
@@ -8,6 +5,10 @@ using CDC.Api.Features.PrioritisationVariables;
 using CDC.Api.Features.PrioritisationVariables.Commands;
 using CDC.Api.Features.PrioritisationVariables.Interfaces;
 using CDC.Api.Features.PrioritisationVariables.Queries;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
+using DocumentFormat.OpenXml.Validation;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -60,7 +61,7 @@ public class PrioritisationScoreExportTests
         var result = await CreateHandler().Handle(new ExportCategoryScoreDataQuery(WelfareId), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.FileName.Should().Be("Welfare.xls");
+        result.Value.FileName.Should().Be("Welfare.xlsx");
         var rows = ReadRows(result.Value.Content);
         rows.Should().HaveCount(3);
         rows[0].Should().Equal(
@@ -78,9 +79,8 @@ public class PrioritisationScoreExportTests
 
         var result = await CreateHandler().Handle(new ExportCategoryScoreDataQuery(WelfareId), CancellationToken.None);
 
-        var headers = ReadHeaderStyles(result.Value.Content);
-        headers.Should().OnlyContain(style =>
-            style.Contains("background-color:rgb(0,0,0)") && style.Contains("color:White") && style.Contains("font-weight:bold"));
+        var headers = ReadHeaderFormats(result.Value.Content);
+        headers.Should().OnlyContain(format => format.Fill == "FF000000" && format.Font == "FFFFFFFF" && format.Bold);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class PrioritisationScoreExportTests
         var result = await CreateHandler().Handle(new ExportNormalisedScoresQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.FileName.Should().Be("NormalisedScoreSummary.xls");
+        result.Value.FileName.Should().Be("NormalisedScoreSummary.xlsx");
         var rows = ReadRows(result.Value.Content);
         string.Join("|", rows[0]).Should().Contain("Welfare normalised score|Welfare rank|Other normalised score|Other rank");
         rows[1].TakeLast(6).Should().Equal("75", "1", "", "", "1", "1");
@@ -130,17 +130,15 @@ public class PrioritisationScoreExportTests
 
         var result = await CreateHandler().Handle(new ExportNormalisedScoresQuery(), CancellationToken.None);
 
-        var colours = ReadHeaderStyles(result.Value.Content)
-            .Select(style => Regex.Match(style, "background-color:(rgb\\([^)]*\\))").Groups[1].Value)
-            .ToList();
-        const string green = "rgb(193,255,193)";
-        const string olive = "rgb(102,102,0)";
-        const string grey = "rgb(200,200,200)";
+        var colours = ReadHeaderFormats(result.Value.Content).Select(format => format.Fill).ToList();
+        const string green = "FFC1FFC1";
+        const string olive = "FF666600";
+        const string grey = "FFC8C8C8";
         colours.Should().Equal([.. Enumerable.Repeat(grey, 7), green, green, olive, olive, grey, grey]);
     }
 
     [Fact]
-    public async Task Export_ForcesFormulaLookingCellsToTextAndStripsMarkup()
+    public async Task Export_StoresFormulaLookingCellsAsPlainTextAndStripsMarkup()
     {
         var data = CreateScoreData() with
         {
@@ -150,9 +148,9 @@ public class PrioritisationScoreExportTests
 
         var result = await CreateHandler().Handle(new ExportCategoryScoreDataQuery(WelfareId), CancellationToken.None);
 
-        var html = Encoding.UTF8.GetString(result.Value.Content);
-        html.Should().Contain("mso-number-format:'\\@';");
         ReadRows(result.Value.Content)[1][0].Should().Be("=HYPERLINK(\"x\") TB &");
+        ReadCell(result.Value.Content, "A2", cell => cell.CellFormula).Should().BeNull();
+        ReadCell(result.Value.Content, "A2", cell => cell.DataType!.Value).Should().Be(CellValues.InlineString);
     }
 
     [Fact]
@@ -166,7 +164,12 @@ public class PrioritisationScoreExportTests
 
         var result = await CreateHandler().Handle(new ExportCategoryScoreDataQuery(WelfareId), CancellationToken.None);
 
-        ReadHtml(result.Value.Content).Should().Contain(">Bovine <i>Brucella</i> abortus &amp; x</td>");
+        ReadRows(result.Value.Content)[1][0].Should().Be("Bovine Brucella abortus & x");
+        var italic = ReadCell(result.Value.Content, "A2", cell => cell.InlineString!.Elements<Run>()
+            .Where(run => run.RunProperties?.GetFirstChild<Italic>() is not null)
+            .Select(run => run.Text!.Text)
+            .ToList());
+        italic.Should().Equal("Brucella");
     }
 
     [Fact]
@@ -176,9 +179,79 @@ public class PrioritisationScoreExportTests
 
         var result = await CreateHandler().Handle(new ExportCategoryScoreDataQuery(WelfareId), CancellationToken.None);
 
-        var html = ReadHtml(result.Value.Content);
-        html.Should().NotContain("<th");
-        Regex.Matches(html, "<td style=\"[^\"]*\"").Should().OnlyContain(cell => cell.Value.Contains("vertical-align:bottom"));
+        using var document = OpenWorkbook(result.Value.Content);
+        var formats = document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!.CellFormats!.Elements<CellFormat>().ToList();
+        var cells = ReadWorksheet(document).Descendants<Cell>().ToList();
+        cells.Should().NotBeEmpty();
+        cells.Should().OnlyContain(cell => formats[(int)cell.StyleIndex!.Value].Alignment!.Vertical!.Value == VerticalAlignmentValues.Bottom);
+    }
+
+    [Fact]
+    public async Task Export_ProducesAWorkbookExcelOpensWithoutAFormatWarning()
+    {
+        repository.Setup(repo => repo.GetScoreDataAsync(It.IsAny<CancellationToken>())).ReturnsAsync(CreateScoreData());
+
+        var result = await CreateHandler().Handle(new ExportCategoryScoreDataQuery(WelfareId), CancellationToken.None);
+
+        // An .xlsx file is a zip package, which starts with "PK"; the legacy export was an HTML page behind an .xls name.
+        result.Value.Content.Take(2).Should().Equal((byte)'P', (byte)'K');
+        result.Value.FileName.Should().EndWith(".xlsx");
+        ReadCell(result.Value.Content, "A1", cell => cell.InlineString!.InnerText).Should().Be("Disease / Issue");
+    }
+
+    [Fact]
+    public async Task Export_ProducesAWorkbookThatPassesTheOpenXmlSchemaValidation()
+    {
+        var data = CreateScoreData() with
+        {
+            Profiles = [new ScoreDataProfile(ProfileId, "Bovine <i>TB</i>", "Live")]
+        };
+        repository.Setup(repo => repo.GetScoreDataAsync(It.IsAny<CancellationToken>())).ReturnsAsync(data);
+        rankingRepository.Setup(repo => repo.GetRankedProfilesAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        var category = await CreateHandler().Handle(new ExportCategoryScoreDataQuery(WelfareId), CancellationToken.None);
+        var summary = await CreateHandler().Handle(new ExportNormalisedScoresQuery(), CancellationToken.None);
+
+        // A schema error is what makes Excel offer to "repair" a file, which is the same kind of warning this export had before.
+        foreach (var content in new[] { category.Value.Content, summary.Value.Content })
+        {
+            using var document = OpenWorkbook(content);
+            new OpenXmlValidator(FileFormatVersions.Office2019).Validate(document)
+                .Select(error => $"{error.Path?.XPath}: {error.Description}")
+                .Should().BeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task Export_DropsCharactersXmlCannotHold_AndCapsTextAtTheExcelCellLimit()
+    {
+        var data = CreateScoreData() with
+        {
+            Profiles = [new ScoreDataProfile(ProfileId, "Bovine\u0001 TB", "Live")],
+            CommonAnswers = [new ScoreDataCommonAnswer(CommonQuestionId, PublishedVersionId, new string('x', 40000))]
+        };
+        repository.Setup(repo => repo.GetScoreDataAsync(It.IsAny<CancellationToken>())).ReturnsAsync(data);
+
+        var result = await CreateHandler().Handle(new ExportCategoryScoreDataQuery(WelfareId), CancellationToken.None);
+
+        var rows = ReadRows(result.Value.Content);
+        rows[1][0].Should().Be("Bovine TB");
+        rows[1][6].Should().HaveLength(32767);
+    }
+
+    [Fact]
+    public async Task ExportNormalisedScores_GivesTheTwoCombinedRankingColumnsTheWiderLegacyWidthAndANote()
+    {
+        repository.Setup(repo => repo.GetScoreDataAsync(It.IsAny<CancellationToken>())).ReturnsAsync(CreateScoreData());
+        rankingRepository.Setup(repo => repo.GetRankedProfilesAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        var result = await CreateHandler().Handle(new ExportNormalisedScoresQuery(), CancellationToken.None);
+
+        using var document = OpenWorkbook(result.Value.Content);
+        var columns = ReadWorksheet(document).GetFirstChild<Columns>()!.Elements<Column>().ToList();
+        columns.Take(columns.Count - 2).Should().OnlyContain(column => column.Width!.Value == 10.71);
+        columns.TakeLast(2).Should().OnlyContain(column => column.Width!.Value == 16.43);
+        ReadCell(result.Value.Content, "M1", cell => cell.InlineString!.InnerText).Should().Contain("(calculated by adding scores");
     }
 
     [Fact]
@@ -234,27 +307,58 @@ public class PrioritisationScoreExportTests
 
         var result = await CreateHandler().Handle(new ExportCategoryScoreDataQuery(WelfareId), CancellationToken.None);
 
-        result.Value.FileName.Should().Be("ScoreData.xls");
+        result.Value.FileName.Should().Be("ScoreData.xlsx");
     }
 
     private ExportPrioritisationScoresQueryHandler CreateHandler() => new(repository.Object, rankingRepository.Object);
 
-    private static string ReadHtml(byte[] content)
-    {
-        content.Take(3).Should().Equal(Encoding.UTF8.GetPreamble());
+    private static SpreadsheetDocument OpenWorkbook(byte[] content) => SpreadsheetDocument.Open(new MemoryStream(content), false);
 
-        return Encoding.UTF8.GetString(content, 3, content.Length - 3);
+    private static Worksheet ReadWorksheet(SpreadsheetDocument document) => document.WorkbookPart!.WorksheetParts.First().Worksheet!;
+
+    private static T ReadCell<T>(byte[] content, string reference, Func<Cell, T> read)
+    {
+        using var document = OpenWorkbook(content);
+
+        return read(ReadWorksheet(document).Descendants<Cell>().Single(cell => cell.CellReference?.Value == reference));
     }
 
-    private static List<string> ReadHeaderStyles(byte[] content) =>
-        [.. Regex.Matches(Regex.Match(ReadHtml(content), "<tr>(.*?)</tr>", RegexOptions.Singleline).Groups[1].Value, "<td style=\"([^\"]*)\"")
-            .Select(match => match.Groups[1].Value)];
+    private sealed record HeaderFormat(string Fill, string Font, bool Bold);
 
-    private static List<List<string>> ReadRows(byte[] content) =>
-        [.. Regex.Matches(ReadHtml(content), "<tr>(.*?)</tr>", RegexOptions.Singleline).Select(row =>
-            Regex.Matches(row.Groups[1].Value, "<td[^>]*>(.*?)</td>", RegexOptions.Singleline)
-                .Select(cell => WebUtility.HtmlDecode(Regex.Replace(cell.Groups[1].Value, "<span.*?</span>|</?i>", string.Empty)))
-                .ToList())];
+    private static List<HeaderFormat> ReadHeaderFormats(byte[] content)
+    {
+        using var document = OpenWorkbook(content);
+        var stylesheet = document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!;
+        var formats = stylesheet.CellFormats!.Elements<CellFormat>().ToList();
+        var fills = stylesheet.Fills!.Elements<Fill>().ToList();
+        var fonts = stylesheet.Fonts!.Elements<Font>().ToList();
+        var headerRow = ReadWorksheet(document).GetFirstChild<SheetData>()!.Elements<Row>().First();
+
+        return
+        [
+            .. headerRow.Elements<Cell>().Select(cell =>
+            {
+                var format = formats[(int)cell.StyleIndex!.Value];
+                var font = fonts[(int)format.FontId!.Value];
+
+                return new HeaderFormat(
+                    fills[(int)format.FillId!.Value].PatternFill!.ForegroundColor!.Rgb!.Value!,
+                    font.Color!.Rgb!.Value!,
+                    font.Bold is not null);
+            })
+        ];
+    }
+
+    private static List<List<string>> ReadRows(byte[] content)
+    {
+        using var document = OpenWorkbook(content);
+
+        return
+        [
+            .. ReadWorksheet(document).GetFirstChild<SheetData>()!.Elements<Row>()
+                .Select(row => row.Elements<Cell>().Select(cell => cell.InlineString?.InnerText ?? string.Empty).ToList())
+        ];
+    }
 
     private static PrioritisationScoreData CreateScoreData() => new()
     {

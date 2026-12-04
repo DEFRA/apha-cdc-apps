@@ -102,5 +102,5 @@ public sealed record PrioritisationScoreData
 
 /// <summary>An Excel file built from the score data.</summary>
 /// <param name="FileName">The download file name.</param>
-/// <param name="Content">The HTML table Excel opens as a .xls file.</param>
+/// <param name="Content">The bytes of the .xlsx workbook.</param>
 public sealed record PrioritisationWorkbookExport(string FileName, byte[] Content);
