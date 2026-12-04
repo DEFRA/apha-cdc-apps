@@ -151,7 +151,7 @@
 
         @if (Model.EditUser is not null)
         {
-            <section id="@CDC.Web.Pages.UserAdmin.ExternalUsersModel.PanelId" class="app-contributor-edit app-external-user-panel govuk-!-margin-top-6" aria-labelledby="app-external-user-panel-title">
+            <section id="@CDC.Web.Pages.UserAdmin.ExternalUsersModel.PanelId" data-app-focus-panel class="app-contributor-edit app-external-user-panel govuk-!-margin-top-6" aria-labelledby="app-external-user-panel-title">
                 <h2 class="govuk-heading-m" id="app-external-user-panel-title">Profiles for @Model.EditUser.UserName</h2>
 
                 @if (Model.HasAccessLoadError || Model.Access is null)
@@ -328,7 +328,7 @@
                         var sectionsError = Model.AccessError is not null && !roleMissing;
                         var accessErrorTarget = roleMissing ? "#RoleId" : "#app-external-user-sections";
 
-                        <form method="post" asp-page-handler="SaveAccess" asp-fragment="@CDC.Web.Pages.UserAdmin.ExternalUsersModel.AccessPanelId" id="@CDC.Web.Pages.UserAdmin.ExternalUsersModel.AccessPanelId" class="app-contributor-edit govuk-!-margin-top-6" data-module="app-track-changes" novalidate>
+                        <form method="post" asp-page-handler="SaveAccess" asp-fragment="@CDC.Web.Pages.UserAdmin.ExternalUsersModel.AccessPanelId" id="@CDC.Web.Pages.UserAdmin.ExternalUsersModel.AccessPanelId" data-app-focus-panel class="app-contributor-edit govuk-!-margin-top-6" data-module="app-track-changes" novalidate>
                             <input type="hidden" name="UserId" value="@Model.EditUser.Id" />
                             <input type="hidden" name="ProfileId" value="@Model.ProfileId" />
                             <input type="hidden" name="PageNumber" value="@Model.PageNumber" />
@@ -425,7 +425,7 @@
             var emailError = Model.GetPreRegisterFieldError(nameof(CDC.Web.Pages.UserAdmin.ExternalUsersModel.PreRegisterInput.EmailAddress));
             var organisationError = Model.GetPreRegisterFieldError(nameof(CDC.Web.Pages.UserAdmin.ExternalUsersModel.PreRegisterInput.Organisation));
 
-            <form method="post" asp-page-handler="PreRegister" asp-fragment="@CDC.Web.Pages.UserAdmin.ExternalUsersModel.PreRegisterPanelId" id="@CDC.Web.Pages.UserAdmin.ExternalUsersModel.PreRegisterPanelId" class="app-contributor-edit govuk-!-margin-top-6 govuk-!-margin-bottom-6" novalidate>
+            <form method="post" asp-page-handler="PreRegister" asp-fragment="@CDC.Web.Pages.UserAdmin.ExternalUsersModel.PreRegisterPanelId" id="@CDC.Web.Pages.UserAdmin.ExternalUsersModel.PreRegisterPanelId" data-app-focus-panel class="app-contributor-edit govuk-!-margin-top-6 govuk-!-margin-bottom-6" novalidate>
                 @if (Model.PreRegisterError is not null || fullNameError is not null || emailError is not null || organisationError is not null)
                 {
                     <div class="govuk-error-summary" data-module="govuk-error-summary">
