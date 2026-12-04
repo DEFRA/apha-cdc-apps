@@ -1,3 +1,4 @@
+using CDC.Common.Validation;
 using FluentValidation;
 
 namespace CDC.Api.Features.ExternalUsers.Commands;
@@ -14,7 +15,7 @@ public sealed class PreRegisterExternalUserCommandValidator : AbstractValidator<
 
         RuleFor(command => command.EmailAddress)
             .NotEmpty().WithMessage("Enter the email address.")
-            .EmailAddress().WithMessage("Enter an email address in the correct format e.g. name@example.com")
+            .Must(email => EmailAddressFormat.IsValid(email?.Trim())).WithMessage(EmailAddressFormat.ErrorMessage)
             .MaximumLength(50).WithMessage("The email address must be 50 characters or fewer.");
 
         RuleFor(command => command.Organisation)
