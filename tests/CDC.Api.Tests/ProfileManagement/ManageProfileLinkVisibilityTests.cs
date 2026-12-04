@@ -2,6 +2,7 @@ using CDC.Api.Application;
 using CDC.Api.Domain.Entities;
 using CDC.Api.Features.ProfileManagement;
 using CDC.Api.Features.ProfileManagement.Interfaces;
+using CDC.Api.Features.ProfileSearch.Interfaces;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -23,9 +24,10 @@ public sealed class ManageProfileLinkVisibilityTests
     private static readonly Guid ParentPublishedVersionId = Guid.Parse("99999999-9999-9999-9999-999999999999");
 
     private readonly Mock<IProfileManagementRepository> repository = new(MockBehavior.Strict);
+    private readonly Mock<IProfileRepository> profileRepository = new();
 
     private ProfileManagementService CreateService(TestUserContext? userContext = null) =>
-        new(repository.Object, userContext ?? TestUserContext.ProfileEditor, NullLogger<ProfileManagementService>.Instance);
+        new(repository.Object, profileRepository.Object, userContext ?? TestUserContext.ProfileEditor, NullLogger<ProfileManagementService>.Instance);
 
     private void SetUpProfile(Profile profile)
     {
