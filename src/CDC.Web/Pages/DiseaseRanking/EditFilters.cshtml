@@ -107,23 +107,19 @@ else
         <h2 class="govuk-heading-m">Species</h2>
         <p class="govuk-hint">Select at least one species or species group. Required.</p>
 
-        <div class="govuk-form-group app-species-filter" data-module="app-filters-toggle">
-            <p class="govuk-body govuk-!-margin-bottom-2">
-                <button type="button" class="govuk-link app-species-filter__toggle" data-app-filters-toggle-link
-                        data-app-filters-expanded-text="Hide filter by species"
-                        data-app-filters-collapsed-text="Show filter by species"
-                        aria-expanded="false" aria-controls="species-filter-content">
-                    <span data-app-filters-toggle-text>Show filter by species</span>
-                    <span class="app-species-filter__icon" aria-hidden="true">
-                        @* Points up while collapsed, as on the legacy page; the shared CSS rotates it down when expanded. *@
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 8" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                            <path d="M1 7l5-5 5 5" />
-                        </svg>
-                    </span>
-                </button>
-            </p>
-            <div id="species-filter-content" class="app-filters__content app-tree__form-group" hidden>
+        <details class="govuk-form-group app-species-filter">
+            <summary class="govuk-link app-species-filter__toggle govuk-!-margin-bottom-2">
+                <span class="app-disclosure__closed">Show filter by species</span>
+                <span class="app-disclosure__open">Hide filter by species</span>
+                <span class="app-species-filter__icon" aria-hidden="true">
+                    @* Points up while collapsed, as on the legacy page; the shared CSS rotates it down when expanded. *@
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 8" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <path d="M1 7l5-5 5 5" />
+                    </svg>
+                </span>
+            </summary>
+            <div id="species-filter-content" class="app-filters__content app-tree__form-group">
                 <fieldset class="govuk-fieldset" aria-describedby="species-tree-status">
                     <legend class="govuk-visually-hidden">Species and species groups</legend>
 
@@ -146,7 +142,7 @@ else
                     <output class="govuk-body app-tree__status" id="species-tree-status" hidden></output>
                 </fieldset>
             </div>
-        </div>
+        </details>
 
         <div class="govuk-form-group@(ViewData.ModelState["Input.DiseaseName"]?.Errors.Count > 0 ? " govuk-form-group--error" : "")">
             <label class="govuk-label govuk-label--m" asp-for="Input.DiseaseName">Report title</label>
@@ -259,5 +255,4 @@ else
 
 @section Scripts {
     <script src="~/js/tree-view.js" asp-append-version="true"></script>
-    <script src="~/js/filters-toggle.js" asp-append-version="true"></script>
 }

@@ -109,10 +109,10 @@ else
                         <thead class="govuk-table__head">
                             <tr class="govuk-table__row">
                                 <th scope="col" class="govuk-table__header app-sortable-header" aria-sort="@Model.GetAriaSort("Reference")">
-                                    <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl("Reference")">References<span class="govuk-visually-hidden">@SortAnnouncement.For(Model.GetAriaSort("Reference"))</span></a>
+                                    <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl("Reference")" aria-describedby="notes-sort-hint-reference">References</a><span id="notes-sort-hint-reference" hidden>@SortAnnouncement.For(Model.GetAriaSort("Reference"))</span>
                                 </th>
                                 <th scope="col" class="govuk-table__header app-sortable-header" aria-sort="@Model.GetAriaSort("QuestionReference")">
-                                    <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl("QuestionReference")">Question reference<span class="govuk-visually-hidden">@SortAnnouncement.For(Model.GetAriaSort("QuestionReference"))</span></a>
+                                    <a class="govuk-link govuk-link--no-visited-state" href="@Model.BuildSortUrl("QuestionReference")" aria-describedby="notes-sort-hint-question-reference">Question reference</a><span id="notes-sort-hint-question-reference" hidden>@SortAnnouncement.For(Model.GetAriaSort("QuestionReference"))</span>
                                 </th>
                             </tr>
                         </thead>

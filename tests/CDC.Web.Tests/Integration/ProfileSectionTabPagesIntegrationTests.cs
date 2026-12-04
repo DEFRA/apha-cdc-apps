@@ -363,8 +363,8 @@ public class ProfileSectionTabPagesIntegrationTests : IClassFixture<CdcWebTestFa
 
         Assert.Contains("<h2 class=\"govuk-heading-m\">Scientific paper references</h2>", body);
         Assert.Contains("<h2 class=\"govuk-heading-m\">Legislative references</h2>", body);
-        Assert.Contains(">Scientific paper reference<span", body);
-        Assert.Contains(">Legislative reference<span", body);
+        Assert.Contains(">Scientific paper reference</a><span", body);
+        Assert.Contains(">Legislative reference</a><span", body);
         Assert.Equal(2, CountOf(body, "aria-sort=\"ascending\""));
         Assert.Contains($"data-confirm-target=\"#delete-note-{ScientificNoteId}\"", body);
         Assert.Contains($"data-confirm-target=\"#delete-note-{LegislativeNoteId}\"", body);
@@ -567,8 +567,8 @@ public class ProfileSectionTabPagesIntegrationTests : IClassFixture<CdcWebTestFa
         var body = await GetAsync("EditProfileFurtherInformation", Profile());
 
         Assert.Contains("aria-sort=\"ascending\"", body);
-        Assert.Contains(">Source of further information<span", body);
-        Assert.Contains(">Question reference<span", body);
+        Assert.Contains(">Source of further information</a><span", body);
+        Assert.Contains(">Question reference</a><span", body);
         Assert.Contains(">1.1</td>", body);
         Assert.Contains($"noteId={FurtherInformationNoteId}", body);
         Assert.Contains($"data-confirm-target=\"#delete-note-{FurtherInformationNoteId}\"", body);
@@ -798,10 +798,10 @@ public class ProfileSectionTabPagesIntegrationTests : IClassFixture<CdcWebTestFa
         Assert.Contains("jsmith", body);
         Assert.Contains("11/09/26 13:14:15", body);
 
-        var username = body.IndexOf(">Username<span", StringComparison.Ordinal);
-        var fullName = body.IndexOf(">Full name<span", StringComparison.Ordinal);
-        var organisation = body.IndexOf(">Organisation<span", StringComparison.Ordinal);
-        var dateAndTime = body.IndexOf(">Contribution date and time<span", StringComparison.Ordinal);
+        var username = body.IndexOf(">Username</a><span", StringComparison.Ordinal);
+        var fullName = body.IndexOf(">Full name</a><span", StringComparison.Ordinal);
+        var organisation = body.IndexOf(">Organisation</a><span", StringComparison.Ordinal);
+        var dateAndTime = body.IndexOf(">Contribution date and time</a><span", StringComparison.Ordinal);
 
         Assert.True(username >= 0 && username < fullName && fullName < organisation && organisation < dateAndTime, "The headings should be Username, Full name, Organisation, then Contribution date and time.");
         Assert.DoesNotContain("Last contribution date", body);

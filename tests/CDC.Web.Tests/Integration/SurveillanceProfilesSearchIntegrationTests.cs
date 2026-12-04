@@ -488,6 +488,26 @@ public class SurveillanceProfilesSearchIntegrationTests
         Assert.DoesNotContain("data-app-tree-expanded=\"false\"", page);
     }
 
+    // Native <details> lets the browser announce expanded and collapsed itself, which Narrator did not do for script-driven buttons.
+    [Fact]
+    public async Task Search_OffersTheSpeciesAndMoreFiltersToggles_AsClosedDetailsWithTheirContentInside()
+    {
+        using var factory = CreateFactory(SearchResults, []);
+        var client = await factory.SignedInClientAsync();
+
+        var page = await client.GetStringAsync("/SurveillanceProfiles/Search");
+
+        Assert.Contains("<span class=\"app-disclosure__closed\">Show filter by affected species</span>", page);
+        Assert.Contains("<span class=\"app-disclosure__open\">Hide filter by affected species</span>", page);
+        Assert.Contains("<span class=\"app-disclosure__closed\">More filters</span>", page);
+        Assert.Contains("<span class=\"app-disclosure__open\">Hide filters</span>", page);
+        Assert.Matches("<details class=\"govuk-form-group[^>]*app-species-filter\">\\s*<summary", page);
+        Assert.Matches("<details class=\"app-filters\">\\s*<summary", page);
+        Assert.DoesNotContain("<details open", page);
+        Assert.DoesNotContain("data-app-filters-toggle-link", page);
+        Assert.DoesNotContain("js/filters-toggle.js", page);
+    }
+
     private static bool IsChecked(string page, string checkboxId) =>
         Regex.IsMatch(page, $"<input[^>]* id=\"{checkboxId}\"[^>]* checked", RegexOptions.None, TimeSpan.FromSeconds(5));
 

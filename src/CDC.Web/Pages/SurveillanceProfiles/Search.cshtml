@@ -122,22 +122,18 @@
                     </div>
                 </fieldset>
 
-                <div class="govuk-form-group govuk-!-margin-top-4 govuk-!-margin-bottom-0 app-species-filter" data-module="app-filters-toggle">
-                    <p class="govuk-body govuk-!-margin-bottom-2">
-                        <button type="button" class="govuk-link app-species-filter__toggle" data-app-filters-toggle-link
-                                data-app-filters-expanded-text="Filter by affected species"
-                                data-app-filters-collapsed-text="Filter by affected species"
-                                aria-expanded="false" aria-controls="species-filter-content">
-                            <span data-app-filters-toggle-text>Filter by affected species</span>
-                            <span class="app-species-filter__icon" aria-hidden="true">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 8" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                                    <path d="M1 1l5 5 5-5" />
-                                </svg>
-                            </span>
-                        </button>
-                    </p>
-                    <div id="species-filter-content" class="app-filters__content" hidden>
+                <details class="govuk-form-group govuk-!-margin-top-4 govuk-!-margin-bottom-0 app-species-filter">
+                    <summary class="govuk-link app-species-filter__toggle govuk-!-margin-bottom-2">
+                        <span class="app-disclosure__closed">Show filter by affected species</span>
+                        <span class="app-disclosure__open">Hide filter by affected species</span>
+                        <span class="app-species-filter__icon" aria-hidden="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 8" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                <path d="M1 1l5 5 5-5" />
+                            </svg>
+                        </span>
+                    </summary>
+                    <div id="species-filter-content" class="app-filters__content">
                             @if (Model.SpeciesTree.Nodes.Count > 0)
                             {
                                 <div class="app-tree__panel">
@@ -161,19 +157,18 @@
                                 <p class="govuk-body">Species data is currently unavailable.</p>
                             }
                     </div>
-                </div>
+                </details>
 
                 <output class="govuk-body app-tree__status" id="species-tree-status">Currently selected: @Model.SelectedSpeciesLabel</output>
                 <hr class="govuk-section-break govuk-section-break--visible govuk-section-break--m govuk-!-margin-top-2" />
 
-                <div class="app-filters" data-module="app-filters-toggle">
-                    <p class="govuk-body govuk-!-margin-bottom-3">
-                        <button type="button" class="govuk-link app-filters__toggle" data-app-filters-toggle-link aria-expanded="false" aria-controls="advanced-filters">
-                            <span data-app-filters-toggle-text>More filters</span>
-                        </button>
-                    </p>
+                <details class="app-filters">
+                    <summary class="govuk-link app-filters__toggle govuk-!-margin-bottom-3">
+                        <span class="app-disclosure__closed">More filters</span>
+                        <span class="app-disclosure__open">Hide filters</span>
+                    </summary>
 
-                    <div id="advanced-filters" class="app-filters__content" hidden>
+                    <div id="advanced-filters" class="app-filters__content">
                         <fieldset class="govuk-fieldset">
                             <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
                                 Search for
@@ -206,7 +201,7 @@
                             </select>
                         </div>
                     </div>
-                </div>
+                </details>
 
                 <div class="govuk-form-group govuk-!-margin-top-4 govuk-!-margin-bottom-0">
                     <button type="submit" class="govuk-button" data-module="govuk-button">
@@ -224,6 +219,5 @@
 
 @section Scripts {
     <script src="~/js/tree-view.js" asp-append-version="true"></script>
-    <script src="~/js/filters-toggle.js" asp-append-version="true"></script>
     <script src="~/js/search-filters.js" asp-append-version="true"></script>
 }

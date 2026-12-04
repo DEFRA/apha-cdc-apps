@@ -10,7 +10,8 @@
     private void SortableHeader(CDC.Web.Pages.HelpSupport.StaticReportSortColumn column, string text)
     {
         <th scope="col" class="govuk-table__header app-sortable-header" aria-sort="@Model.GetAriaSort(column)">
-            <a class="govuk-link govuk-link--no-visited-state app-sort-link" href="@Model.BuildSortUrl(column)">@text<span class="govuk-visually-hidden">@SortAnnouncement.For(Model.GetAriaSort(column))</span></a>
+            <a class="govuk-link govuk-link--no-visited-state app-sort-link" href="@Model.BuildSortUrl(column)" aria-describedby="sort-hint-@column">@text</a>
+            <span id="sort-hint-@column" hidden>@SortAnnouncement.For(Model.GetAriaSort(column))</span>
         </th>
     }
 }
@@ -66,6 +67,9 @@ else
 }
 else
 {
+    <p id="general-reports-page-size-hint" class="govuk-hint govuk-!-margin-bottom-2">
+        The list updates as soon as you change Items per page.
+    </p>
     <form method="get" asp-page="/Reports/General" class="app-contributors-toolbar govuk-!-margin-bottom-3">
         @if (Model.IsHistoryPage)
         {
@@ -79,7 +83,7 @@ else
         }
         <div class="govuk-form-group app-label-select-inline">
             <label class="govuk-label" for="PageSize">Items per page:</label>
-            <select class="govuk-select app-page-size-select" id="PageSize" name="PageSize" data-app-submit-on-change>
+            <select class="govuk-select app-page-size-select" id="PageSize" name="PageSize" aria-describedby="general-reports-page-size-hint" data-app-submit-on-change>
                 @foreach (var option in CDC.Web.Pages.Reports.GeneralModel.PageSizeOptions)
                 {
                     <option value="@option" selected="@(option == Model.PageSize ? "selected" : null)">@option</option>

@@ -57,21 +57,19 @@
 
     @if (Model.ShowPreviousVersions)
     {
-        <div data-module="app-filters-toggle">
-            <button type="button" class="govuk-link app-species-filter__toggle" data-app-filters-toggle-link
-                    data-app-filters-expanded-text="Hide previous versions"
-                    data-app-filters-collapsed-text="Show previous versions"
-                    aria-expanded="false" aria-controls="previous-versions-@Model.SectionId">
-                <span data-app-filters-toggle-text>Show previous versions</span>
+        <details>
+            <summary class="govuk-link app-species-filter__toggle">
+                <span class="app-disclosure__closed">Show previous versions</span>
+                <span class="app-disclosure__open">Hide previous versions</span>
                 <span class="app-species-filter__icon" aria-hidden="true">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 8" fill="none" stroke="currentColor"
                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
                         <path d="M1 1l5 5 5-5" />
                     </svg>
                 </span>
-            </button>
+            </summary>
 
-            <div id="previous-versions-@Model.SectionId" class="app-filters__content govuk-!-margin-top-2" hidden>
+            <div id="previous-versions-@Model.SectionId" class="app-filters__content govuk-!-margin-top-2">
                 <div class="app-profile-card__sub-card app-profile-card__sub-card--secondary">
                     @if (Model.VersionHistory.Count == 0)
                     {
@@ -110,6 +108,6 @@
                     }
                 </div>
             </div>
-        </div>
+        </details>
     }
 </div>
