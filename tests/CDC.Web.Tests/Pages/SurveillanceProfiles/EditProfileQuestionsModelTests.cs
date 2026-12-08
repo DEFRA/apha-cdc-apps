@@ -2006,4 +2006,61 @@ public class EditProfileQuestionsModelTests
 
         Assert.Null(pageModel.SectionNavigationSubmit);
     }
+
+    [Fact]
+    public async Task SectionNavigationSubmit_IsNotUsed_WhenTheProfileHasNoVersion_SoThereIsNoFormToPost()
+    {
+        var (pageModel, _) = CreateSectionNavigatingPageModel(EditableProfile() with { CurrentProfileVersionId = Guid.Empty });
+        await pageModel.OnGetAsync(CancellationToken.None);
+
+        Assert.True(pageModel.HasNoVersion);
+        Assert.Null(pageModel.SectionNavigationSubmit);
+    }
+
+    [Fact]
+    public async Task SectionNavigationSubmit_IsNotUsed_WhenTheProfileCouldNotBeLoaded()
+    {
+        var service = new FakeProfileSectionsApiService(metadata: TwoStandardSectionsMetadata());
+        var pageModel = ProfileTabTestData.Configure(
+            new EditProfileQuestionsModel(
+                new FakeApiClient(throwOnGetManageProfile: new HttpRequestException("connection refused")),
+                service,
+                new AlwaysEnabledLogger<EditProfileQuestionsModel>()),
+            new Dictionary<string, string>(),
+            StandardSectionId);
+        await pageModel.OnGetAsync(CancellationToken.None);
+
+        Assert.True(pageModel.HasError);
+        Assert.Null(pageModel.SectionNavigationSubmit);
+    }
+
+    [Fact]
+    public async Task OnPostNavigateSectionAsync_StaysOnThePage_WithoutSaving_WhenTheProfileHasNoVersion()
+    {
+        var (pageModel, service) = CreateSectionNavigatingPageModel(EditableProfile() with { CurrentProfileVersionId = Guid.Empty });
+
+        var result = await pageModel.OnPostNavigateSectionAsync(ProfileVersionId, NextSectionId, null, CancellationToken.None);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal(0, service.SaveProfileVersionSectionCallCount);
+    }
+
+    [Fact]
+    public async Task OnPostNavigateSectionAsync_StaysOnThePage_WithoutSaving_WhenTheProfileCouldNotBeLoaded()
+    {
+        var service = new FakeProfileSectionsApiService(metadata: TwoStandardSectionsMetadata());
+        var pageModel = ProfileTabTestData.Configure(
+            new EditProfileQuestionsModel(
+                new FakeApiClient(throwOnGetManageProfile: new HttpRequestException("connection refused")),
+                service,
+                new AlwaysEnabledLogger<EditProfileQuestionsModel>()),
+            new Dictionary<string, string>(),
+            StandardSectionId);
+
+        var result = await pageModel.OnPostNavigateSectionAsync(ProfileVersionId, NextSectionId, null, CancellationToken.None);
+
+        Assert.IsType<PageResult>(result);
+        Assert.True(pageModel.HasError);
+        Assert.Equal(0, service.SaveProfileVersionSectionCallCount);
+    }
 }

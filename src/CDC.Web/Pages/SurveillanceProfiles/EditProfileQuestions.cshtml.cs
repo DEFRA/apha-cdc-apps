@@ -86,10 +86,10 @@ public class EditProfileQuestionsModel(
     /// the answers form; a user who cannot edit the section has nothing to save and gets plain links.
     /// </summary>
     public override SectionNavSubmit? SectionNavigationSubmit =>
-        CanEditProfileSection && !HasNoVersion && CurrentSection is { } section
+        IsReady && CanEditProfileSection
             ? new SectionNavSubmit(
                 FormId,
-                Url.Page(ProfileSectionTabs.PagePath(ProfileSectionTab.Questions), "NavigateSection", new { profileId = ProfileId, section = section.Id }) ?? string.Empty)
+                Url.Page(ProfileSectionTabs.PagePath(ProfileSectionTab.Questions), "NavigateSection", new { profileId = ProfileId, section = CurrentSection!.Id })!)
             : null;
 
     /// <summary>Gets a value indicating whether every question opens collapsed. The legacy panels opened collapsed whenever the page was
