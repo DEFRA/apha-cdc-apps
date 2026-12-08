@@ -217,6 +217,49 @@ public class ProfileSectionTabPagesIntegrationTests : IClassFixture<CdcWebTestFa
         Assert.Contains("govuk-tabs__list-item--selected", body);
     }
 
+    // Legacy saved the section's answers before moving to another section, from the section list and from Previous/Next, so on the
+    // Questions page they post the answers form (which the buttons name with the form attribute, as they sit outside it) instead of linking.
+    [Fact]
+    public async Task EditProfileQuestions_SectionListAndNext_PostTheAnswersForm_SoTheAnswersAreSavedBeforeMoving()
+    {
+        var body = WebUtility.HtmlDecode(await GetAsync("EditProfileQuestions", Profile()));
+
+        Assert.Contains("<form method=\"post\" id=\"profile-questions-form\">", body);
+        Assert.Matches($"<button type=\"submit\"[^>]*form=\"profile-questions-form\"[^>]*name=\"targetSection\"\\s+value=\"{SummarySectionId}\"", body);
+        Assert.Matches($"<button type=\"submit\"[^>]*form=\"profile-questions-form\"[^>]*name=\"targetSection\"\\s+value=\"{EpidemiologySectionId}\"", body);
+        Assert.Matches("formaction=\"[^\"]*handler=NavigateSection[^\"]*\"", body);
+
+        // Two sections in the list and one Next link (the first section has no Previous).
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(body, "name=\"targetSection\"").Count);
+        Assert.Matches("class=\"[^\"]*app-pagination-button[^\"]*\"[^>]*rel=\"next\"", body);
+        Assert.DoesNotContain("rel=\"prev\"", body);
+    }
+
+    [Fact]
+    public async Task EditProfileQuestions_SectionListAndNext_StayPlainLinks_WhenTheUserCannotEditTheSection()
+    {
+        var body = WebUtility.HtmlDecode(await GetAsync("EditProfileQuestions", Profile(canEdit: false)));
+
+        Assert.DoesNotContain("name=\"targetSection\"", body);
+        Assert.DoesNotContain("handler=NavigateSection", body);
+        Assert.Matches("<a class=\"govuk-link govuk-pagination__link\" href=\"[^\"]*\" rel=\"next\">", body);
+        Assert.Matches($"<a class=\"govuk-link[^\"]*\"\\s+href=\"[^\"]*section={EpidemiologySectionId}[^\"]*\"", body);
+    }
+
+    // Only the Questions page has answers to save, so the other tabs and the pages that share the partials keep plain links.
+    [Theory]
+    [InlineData("EditProfileReferences")]
+    [InlineData("EditProfileFurtherInformation")]
+    [InlineData("EditProfileReviewComments")]
+    public async Task OtherTabs_KeepPlainSectionLinks(string page)
+    {
+        var body = await GetAsync(page, Profile());
+
+        Assert.DoesNotContain("name=\"targetSection\"", body);
+        Assert.DoesNotContain("handler=NavigateSection", body);
+        Assert.Contains("rel=\"next\"", body);
+    }
+
     [Fact]
     public async Task EditProfileQuestions_OffersTheCalendarOnADateField_ForItsThreeBoxes()
     {

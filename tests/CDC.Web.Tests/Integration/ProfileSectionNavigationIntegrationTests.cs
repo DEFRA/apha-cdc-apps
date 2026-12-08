@@ -40,7 +40,8 @@ public partial class ProfileSectionNavigationIntegrationTests : IClassFixture<Cd
     [GeneratedRegex("""<nav class="app-subnav" aria-label="Profile reference sections">(.*?)</nav>""", RegexOptions.Singleline)]
     private static partial Regex LeftMenuRegex();
 
-    [GeneratedRegex("""(\d+)\. ([^<\r\n]+?)\s*</a>""")]
+    // An entry is a link, or on the Questions page a button that posts the answers so they are saved before the section changes.
+    [GeneratedRegex("""(\d+)\. ([^<\r\n]+?)\s*</(?:a|button)>""")]
     private static partial Regex LeftMenuLinkRegex();
 
     [GeneratedRegex("""govuk-pagination__link-label">([^<]+)</span>""")]

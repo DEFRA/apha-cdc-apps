@@ -1838,4 +1838,172 @@ public class EditProfileQuestionsModelTests
         Assert.IsType<PageResult>(result);
         Assert.Equal(0, service.SaveProfileVersionSectionCallCount);
     }
+
+    // --- Moving to another section: the section list and Previous/Next save the answers first, as the legacy page did ----------------------
+
+    private static readonly Guid NextSectionId = Guid.NewGuid();
+
+    private static ProfileQuestionnaireMetadataDto TwoStandardSectionsMetadata() => new()
+    {
+        Sections =
+        [
+            .. StandardQuestionMetadata().Sections,
+            new ProfileSectionMetadataDto { Id = NextSectionId, Name = "Control", ShortName = "Control", SectionNumber = 4, Questions = [] }
+        ]
+    };
+
+    private static (EditProfileQuestionsModel PageModel, FakeProfileSectionsApiService Service) CreateSectionNavigatingPageModel(
+        ManageProfileViewModel profile,
+        IDictionary<string, string>? formValues = null,
+        Exception? throwOnSave = null,
+        ProfileSectionWriteResult? saveResult = null)
+    {
+        var service = new FakeProfileSectionsApiService(
+            metadata: TwoStandardSectionsMetadata(),
+            saveResult: saveResult,
+            throwOnSaveProfileVersionSection: throwOnSave);
+
+        var pageModel = ProfileTabTestData.Configure(
+            new EditProfileQuestionsModel(new FakeApiClient(manageProfile: profile), service, new AlwaysEnabledLogger<EditProfileQuestionsModel>()),
+            formValues ?? new Dictionary<string, string>(),
+            StandardSectionId);
+
+        return (pageModel, service);
+    }
+
+    [Fact]
+    public async Task OnPostNavigateSectionAsync_SavesTheAnswers_ThenRedirectsToTheChosenSectionsQuestions()
+    {
+        var (pageModel, service) = CreateSectionNavigatingPageModel(EditableProfile());
+
+        var result = await pageModel.OnPostNavigateSectionAsync(ProfileVersionId, NextSectionId, null, CancellationToken.None);
+
+        var redirect = Assert.IsType<RedirectToPageResult>(result);
+        Assert.Equal("/SurveillanceProfiles/EditProfileQuestions", redirect.PageName);
+        Assert.Equal(ProfileTabTestData.ProfileId, redirect.RouteValues!["profileId"]);
+        Assert.Equal(NextSectionId, redirect.RouteValues["section"]);
+        Assert.Equal(1, service.SaveProfileVersionSectionCallCount);
+    }
+
+    [Fact]
+    public async Task OnPostNavigateSectionAsync_DoesNotAnnounceTheSave_BecauseThePageMovesOn()
+    {
+        var (pageModel, _) = CreateSectionNavigatingPageModel(EditableProfile());
+
+        await pageModel.OnPostNavigateSectionAsync(ProfileVersionId, NextSectionId, null, CancellationToken.None);
+
+        Assert.Null(pageModel.ActionMessage);
+    }
+
+    [Fact]
+    public async Task OnPostNavigateSectionAsync_DoesNotSave_WhenTheUserCannotEditTheSection()
+    {
+        var (pageModel, service) = CreateSectionNavigatingPageModel(Profile());
+
+        var result = await pageModel.OnPostNavigateSectionAsync(ProfileVersionId, NextSectionId, null, CancellationToken.None);
+
+        Assert.IsType<RedirectToPageResult>(result);
+        Assert.Equal(0, service.SaveProfileVersionSectionCallCount);
+    }
+
+    [Fact]
+    public async Task OnPostNavigateSectionAsync_StaysOnThePage_WhenTheAnswersAreInvalid()
+    {
+        var (pageModel, service) = CreateSectionNavigatingPageModel(
+            EditableProfile(),
+            new Dictionary<string, string> { [$"field_{DecimalFieldId}"] = "not a number" });
+
+        var result = await pageModel.OnPostNavigateSectionAsync(ProfileVersionId, NextSectionId, null, CancellationToken.None);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Single(pageModel.SaveValidationErrors);
+        Assert.Equal(0, service.SaveProfileVersionSectionCallCount);
+    }
+
+    [Fact]
+    public async Task OnPostNavigateSectionAsync_StaysOnThePage_WhenSavingFails()
+    {
+        var (pageModel, _) = CreateSectionNavigatingPageModel(EditableProfile(), throwOnSave: new HttpRequestException("boom"));
+
+        var result = await pageModel.OnPostNavigateSectionAsync(ProfileVersionId, NextSectionId, null, CancellationToken.None);
+
+        Assert.IsType<PageResult>(result);
+        Assert.True(pageModel.ActionMessageIsError);
+        Assert.False(pageModel.HasError);
+    }
+
+    [Fact]
+    public async Task OnPostNavigateSectionAsync_StaysOnThePage_WhenTheSectionWasEditedByAnotherUser()
+    {
+        var (pageModel, _) = CreateSectionNavigatingPageModel(
+            EditableProfile(),
+            saveResult: new ProfileSectionWriteResult { Outcome = ProfileSectionWriteOutcome.Conflict, ErrorMessage = "The profile version section has been edited by another user" });
+
+        var result = await pageModel.OnPostNavigateSectionAsync(ProfileVersionId, NextSectionId, null, CancellationToken.None);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal("Profile section save failed: The profile version section has been edited by another user", pageModel.ActionMessage);
+    }
+
+    [Fact]
+    public async Task OnPostNavigateSectionAsync_SendsTheSectionsRowVersionWithTheSave()
+    {
+        byte[] rowVersion = [1, 2, 3, 4, 5, 6, 7, 8];
+        var (pageModel, service) = CreateSectionNavigatingPageModel(EditableProfile());
+
+        await pageModel.OnPostNavigateSectionAsync(ProfileVersionId, NextSectionId, Convert.ToBase64String(rowVersion), CancellationToken.None);
+
+        Assert.Equal(rowVersion, service.SavedLastUpdated);
+    }
+
+    [Fact]
+    public async Task OnPostNavigateSectionAsync_CanMoveBackwards_ToAnEarlierSection()
+    {
+        var service = new FakeProfileSectionsApiService(metadata: TwoStandardSectionsMetadata());
+        var pageModel = ProfileTabTestData.Configure(
+            new EditProfileQuestionsModel(new FakeApiClient(manageProfile: EditableProfile()), service, new AlwaysEnabledLogger<EditProfileQuestionsModel>()),
+            new Dictionary<string, string>(),
+            NextSectionId);
+
+        var result = await pageModel.OnPostNavigateSectionAsync(ProfileVersionId, StandardSectionId, null, CancellationToken.None);
+
+        var redirect = Assert.IsType<RedirectToPageResult>(result);
+        Assert.Equal(StandardSectionId, redirect.RouteValues!["section"]);
+    }
+
+    [Theory]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    [InlineData("11111111-2222-3333-4444-555555555555")]
+    public async Task OnPostNavigateSectionAsync_StaysOnThePage_WithoutSaving_ForASectionThatIsNotOnThisProfile(string target)
+    {
+        var (pageModel, service) = CreateSectionNavigatingPageModel(EditableProfile());
+
+        var result = await pageModel.OnPostNavigateSectionAsync(ProfileVersionId, Guid.Parse(target), null, CancellationToken.None);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal(0, service.SaveProfileVersionSectionCallCount);
+    }
+
+    [Fact]
+    public async Task SectionNavigationSubmit_PostsTheAnswersForm_ToTheNavigateSectionHandler_ForAUserWhoCanEdit()
+    {
+        var (pageModel, _) = CreateSectionNavigatingPageModel(EditableProfile());
+        await pageModel.OnGetAsync(CancellationToken.None);
+
+        var submit = pageModel.SectionNavigationSubmit;
+
+        Assert.NotNull(submit);
+        Assert.Equal(EditProfileQuestionsModel.FormId, submit.FormId);
+        Assert.Contains("handler=NavigateSection", submit.Url, StringComparison.Ordinal);
+        Assert.Equal("targetSection", SectionNavSubmit.TargetSectionField);
+    }
+
+    [Fact]
+    public async Task SectionNavigationSubmit_IsNotUsed_ForAUserWhoCannotEdit_WhoHasNothingToSave()
+    {
+        var (pageModel, _) = CreateSectionNavigatingPageModel(Profile());
+        await pageModel.OnGetAsync(CancellationToken.None);
+
+        Assert.Null(pageModel.SectionNavigationSubmit);
+    }
 }

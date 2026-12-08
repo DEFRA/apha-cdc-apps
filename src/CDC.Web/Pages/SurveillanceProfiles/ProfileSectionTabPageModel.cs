@@ -162,6 +162,10 @@ public abstract class ProfileSectionTabPageModel(
     /// legacy tab had one overrides this.</summary>
     public virtual string? PaginationFootnote => null;
 
+    /// <summary>Gets how the section list and the previous and next links move to another section, or <see langword="null"/> to
+    /// follow them as plain links. A page whose answers have to be saved first, as the legacy Questions page saved them, overrides this.</summary>
+    public virtual SectionNavSubmit? SectionNavigationSubmit => null;
+
     /// <summary>Gets the typed client for the profile management endpoints.</summary>
     protected internal IApiClient ApiClient => apiClient;
 
