@@ -230,7 +230,7 @@ public class ProfileSectionTabPagesIntegrationTests : IClassFixture<CdcWebTestFa
         Assert.Matches("formaction=\"[^\"]*handler=NavigateSection[^\"]*\"", body);
 
         // Two sections in the list and one Next link (the first section has no Previous).
-        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(body, "name=\"targetSection\"").Count);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(body, "name=\"targetSection\""));
         Assert.Matches("class=\"[^\"]*app-pagination-button[^\"]*\"[^>]*rel=\"next\"", body);
         Assert.DoesNotContain("rel=\"prev\"", body);
     }
