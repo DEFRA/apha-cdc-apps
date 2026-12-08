@@ -77,6 +77,21 @@ public class EditProfileQuestionsModel(
     /// <summary>Gets the paragraph the legacy Questions tab showed under the pagination, about the questions that are no longer updated.</summary>
     public override string? PaginationFootnote => ProfileReportLayout.WarningText;
 
+    /// <summary>The id of the form that holds the section's answers, which the section list and the previous and next links post.</summary>
+    public const string FormId = "profile-questions-form";
+
+    /// <summary>
+    /// Gets how the section list and the previous and next links move to another section. As in legacy, where moving to another section
+    /// saved the answers first (<c>ctlSectionLinks_Save</c>, <c>SectionPagination_NavigateNext</c> and <c>_NavigatePrevious</c>), they post
+    /// the answers form; a user who cannot edit the section has nothing to save and gets plain links.
+    /// </summary>
+    public override SectionNavSubmit? SectionNavigationSubmit =>
+        IsReady && CanEditProfileSection
+            ? new SectionNavSubmit(
+                FormId,
+                Url.Page(ProfileSectionTabs.PagePath(ProfileSectionTab.Questions), "NavigateSection", new { profileId = ProfileId, section = CurrentSection!.Id })!)
+            : null;
+
     /// <summary>Gets a value indicating whether every question opens collapsed. The legacy panels opened collapsed whenever the page was
     /// opened and kept their state only across the page's own postbacks, so what the accordion remembered of an earlier visit is
     /// cleared when the page is opened (a GET), and kept when the answers come back from Save, Validate or Clear.</summary>
@@ -345,6 +360,34 @@ public class EditProfileQuestionsModel(
         }
 
         return RedirectToPage(ProfileSectionTabs.PagePath(target), new { profileId = ProfileId, section = CurrentSection!.Id });
+    }
+
+    /// <summary>
+    /// Handles a click on a section in the list, or on the previous or next link. Legacy <c>ctlSectionLinks_Save</c> and
+    /// <c>SectionPagination_NavigateNext</c>/<c>_NavigatePrevious</c> persisted the section's answers before opening the other section
+    /// and stayed put when they could not be saved, so an edit is never lost by moving to another section. As in legacy, the save is not
+    /// announced, because the page moves on.
+    /// </summary>
+    /// <param name="profileVersionId">The profile version being answered, posted from a hidden field.</param>
+    /// <param name="targetSection">The section chosen.</param>
+    /// <param name="lastUpdated">The section's Base64 row version, read when the page was shown.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>A redirect to the section's Questions page, or this page again when the answers could not be saved.</returns>
+    public async Task<IActionResult> OnPostNavigateSectionAsync(Guid profileVersionId, Guid targetSection, string? lastUpdated, CancellationToken cancellationToken)
+    {
+        await OnGetAsync(cancellationToken);
+
+        if (!IsReady || Sections.All(section => section.Id != targetSection))
+        {
+            return Page();
+        }
+
+        if (CanEditProfileSection && !await TrySaveSectionAsync(profileVersionId, lastUpdated, cancellationToken, announceSuccess: false))
+        {
+            return Page();
+        }
+
+        return RedirectToPage(ProfileSectionTabs.PagePath(ProfileSectionTab.Questions), new { profileId = ProfileId, section = targetSection });
     }
 
     /// <summary>Saves the submitted answers and reloads the page's answers; reports a rejected value, a concurrent edit or a

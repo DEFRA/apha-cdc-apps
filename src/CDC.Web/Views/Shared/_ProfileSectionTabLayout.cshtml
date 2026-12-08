@@ -18,15 +18,17 @@
                 ProfileSectionTabs.FormatShortName(navSection.ShortName),
                 Model.BuildSectionUrl(navSection.Id),
                 Model.CurrentSection is not null && navSection.Id == Model.CurrentSection.Id,
-                Model.GetSectionValidationStatus(navSection.Id)))]);
+                Model.GetSectionValidationStatus(navSection.Id),
+                navSection.Id))],
+        Model.SectionNavigationSubmit);
 
     var previousNavItem = Model.PreviousSection is null
         ? null
-        : new SectionNavItem(Model.PreviousSection.SectionNumber, ProfileSectionTabs.FormatShortName(Model.PreviousSection.ShortName), Model.BuildPaginationUrl(Model.PreviousSection.Id));
+        : new SectionNavItem(Model.PreviousSection.SectionNumber, ProfileSectionTabs.FormatShortName(Model.PreviousSection.ShortName), Model.BuildPaginationUrl(Model.PreviousSection.Id), SectionId: Model.PreviousSection.Id);
     var nextNavItem = Model.NextSection is null
         ? null
-        : new SectionNavItem(Model.NextSection.SectionNumber, ProfileSectionTabs.FormatShortName(Model.NextSection.ShortName), Model.BuildPaginationUrl(Model.NextSection.Id));
-    var paginationModel = new SectionPaginationViewModel(previousNavItem, nextNavItem);
+        : new SectionNavItem(Model.NextSection.SectionNumber, ProfileSectionTabs.FormatShortName(Model.NextSection.ShortName), Model.BuildPaginationUrl(Model.NextSection.Id), SectionId: Model.NextSection.Id);
+    var paginationModel = new SectionPaginationViewModel(previousNavItem, nextNavItem, Model.SectionNavigationSubmit);
 }
 @section Breadcrumbs {
     <div class="govuk-breadcrumbs">

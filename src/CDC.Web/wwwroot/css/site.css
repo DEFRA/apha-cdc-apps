@@ -1571,6 +1571,13 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
   font-weight: 700;
 }
 
+/* A section entry that posts the page's form (so its answers are saved first) reads and lays out as the link it replaces. */
+.app-subnav__button {
+  display: inline;
+  text-align: left;
+  line-height: inherit;
+}
+
 /* Section validation tick/cross shown before each left-nav entry (EditProfileQuestions). */
 .app-section-status {
   margin-right: 0.3rem;
@@ -1621,6 +1628,18 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
 /* The divider only separates stacked links. */
 .app-section-pagination .govuk-pagination--block .govuk-pagination__prev + .govuk-pagination__next {
   border-top: 0;
+}
+
+/* A pagination link that posts the page's form (so its answers are saved first) looks and lays out as the link it replaces; the
+   govuk-pagination__link rules supply its padding, colour and focus. */
+.app-pagination-button {
+  appearance: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
 }
 
 /* A profile question's heading and its icons (edit references, validity, help), at the right of the heading as in the legacy panel

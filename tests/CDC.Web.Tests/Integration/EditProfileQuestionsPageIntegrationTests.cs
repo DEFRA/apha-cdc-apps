@@ -83,6 +83,65 @@ public partial class EditProfileQuestionsPageIntegrationTests : IClassFixture<Cd
         return body;
     }
 
+    private static List<KeyValuePair<string, string>> NavigateSectionForm(string token, Guid targetSection) =>
+    [
+        new("__RequestVerificationToken", token),
+        new("profileVersionId", ProfileVersionId.ToString()),
+        new("Section", SummarySectionId.ToString()),
+        new("lastUpdated", string.Empty),
+        new("targetSection", targetSection.ToString())
+    ];
+
+    // Pressing a section in the left-hand list, or Next, posts the answers form with the section chosen. The answers are saved and the
+    // page then opens that section, as the legacy section links did.
+    [Fact]
+    public async Task NavigateSection_SavesTheAnswers_ThenOpensTheChosenSection()
+    {
+        var sections = CreateApi();
+        var landedOn = string.Empty;
+
+        await WithPageAsync(DraftProfile(), async client =>
+        {
+            var page = await client.GetStringAsync(PagePath);
+            var token = AntiforgeryTokenRegex().Match(page).Groups[1].Value;
+
+            using var response = await client.PostAsync(
+                $"{PagePath}?handler=NavigateSection", new FormUrlEncodedContent(NavigateSectionForm(token, EpidemiologySectionId)));
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            landedOn = response.RequestMessage!.RequestUri!.ToString();
+        }, sections: sections);
+
+        Assert.Contains($"section={EpidemiologySectionId}", landedOn);
+        Assert.DoesNotContain("handler=NavigateSection", landedOn);
+        Assert.Equal(1, sections.SaveProfileVersionSectionCallCount);
+    }
+
+    [Fact]
+    public async Task NavigateSection_StaysOnTheSection_AndSaysWhy_WhenTheAnswersCannotBeSaved()
+    {
+        var sections = new FakeProfileSectionsApiService(metadata: TwoSectionMetadata(), throwOnSaveProfileVersionSection: new HttpRequestException("boom"));
+        var landedOn = string.Empty;
+        var body = string.Empty;
+
+        await WithPageAsync(DraftProfile(), async client =>
+        {
+            var page = await client.GetStringAsync(PagePath);
+            var token = AntiforgeryTokenRegex().Match(page).Groups[1].Value;
+
+            using var response = await client.PostAsync(
+                $"{PagePath}?handler=NavigateSection", new FormUrlEncodedContent(NavigateSectionForm(token, EpidemiologySectionId)));
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            landedOn = response.RequestMessage!.RequestUri!.ToString();
+            body = await response.Content.ReadAsStringAsync();
+        }, sections: sections);
+
+        Assert.Contains("handler=NavigateSection", landedOn);
+        Assert.Contains("Profile section save failed", body);
+        Assert.Contains("Is it endemic?", body);
+    }
+
     // Each question's edit references, validity and help icons sit at the right of its heading, in a row of their own: the accordion
     // opens and closes a question from its header, so an icon inside the header would toggle the question whenever it was clicked.
     [Fact]

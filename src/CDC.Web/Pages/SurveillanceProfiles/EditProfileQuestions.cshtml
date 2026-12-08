@@ -15,7 +15,7 @@
 {
     var tabsModel = Model.BuildTabs("NavigateTab", "profile-questions-panel");
 
-    <form method="post">
+    <form method="post" id="@EditProfileQuestionsModel.FormId">
         <input type="hidden" name="profileVersionId" value="@Model.CurrentProfileVersionId" />
         <input type="hidden" name="Section" value="@Model.CurrentSection.Id" />
         <input type="hidden" name="lastUpdated" value="@Model.SectionLastUpdated" />
