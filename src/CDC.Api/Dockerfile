@@ -4,6 +4,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0-windowsservercore-ltsc2022 AS build
 WORKDIR /src
 
+COPY ["Directory.Build.props", "./"]
 COPY ["src/CDC.Api/CDC.Api.csproj", "src/CDC.Api/"]
 COPY ["src/CDC.Common/CDC.Common.csproj", "src/CDC.Common/"]
 
