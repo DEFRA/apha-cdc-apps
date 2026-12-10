@@ -1,8 +1,8 @@
 name: Install FortiGate TLS-inspection CA certificates
 description: >
   Decodes the FortiGate root and issuing CA certificates from base64 values into build/certs so the
-  Dockerfiles can bake them into the image. Fails when a certificate is missing or expired and warns
-  when one expires within 30 days. Secrets must be passed in as inputs, because composite actions
+  Dockerfiles can bake them into the image. Fails when a certificate is missing, expired or expires
+  within 14 days, and warns when one expires within 30 days. Secrets must be passed in as inputs, because composite actions
   cannot read the secrets context.
  
 inputs:
@@ -52,8 +52,8 @@ runs:
           }
           $daysLeft = [int][math]::Floor(($cert.NotAfter.ToUniversalTime() - [DateTime]::UtcNow).TotalDays)
           Write-Host "$($item.Secret): $($cert.Subject), expires $($cert.NotAfter.ToString('yyyy-MM-dd')) ($daysLeft days)"
-          if ($daysLeft -lt 0) {
-            throw "Certificate in $($item.Secret) expired on $($cert.NotAfter.ToString('yyyy-MM-dd')). Update the secret."
+          if ($daysLeft -lt 14) {
+            throw "Certificate in $($item.Secret) expires on $($cert.NotAfter.ToString('yyyy-MM-dd')) ($daysLeft days left, minimum 14). Update the secret."
           }
           if ($daysLeft -lt 30) {
             Write-Host "::warning::Certificate in $($item.Secret) expires in $daysLeft days. Update the secret before then."

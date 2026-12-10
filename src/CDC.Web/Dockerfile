@@ -4,6 +4,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0-windowsservercore-ltsc2022 AS build
 WORKDIR /src
 
+COPY ["Directory.Build.props", "./"]
 COPY ["src/CDC.Web/CDC.Web.csproj", "src/CDC.Web/"]
 COPY ["src/CDC.Common/CDC.Common.csproj", "src/CDC.Common/"]
 COPY ["src/CDC.Auth.Cidm/CDC.Auth.Cidm.csproj", "src/CDC.Auth.Cidm/"]
