@@ -8,6 +8,8 @@
 // - a GOV.UK date input (.govuk-date-input) whose three boxes carry data-date-picker-part="day", "month" and "year".
 // data-date-picker-label names the icon button for assistive technology. Without it the name is
 // "Choose date for <the label of the box>".
+// data-date-picker-min and data-date-picker-max ("today" or yyyy-MM-dd) grey out the days outside them, and so do
+// data-date-picker-min-input and data-date-picker-max-input (the id of another date box, read as it stands).
 //
 // The grid opens when the icon is clicked and, for a single text box, when the box is clicked. It closes when the user
 // clicks or tabs to anywhere else, presses Escape or picks a day. A date can still be typed: the box stays an ordinary
@@ -269,6 +271,25 @@
             return !this.$calendar.hidden;
         }
 
+        // One limit of the range: a fixed day, or the date currently in another box; null when there is none.
+        readLimit(fixed, inputId) {
+            if (fixed) {
+                return fixed === 'today' ? today() : /^\d{4}-\d{2}-\d{2}$/.test(fixed) ? fromDayKey(fixed) : null;
+            }
+
+            const $other = inputId ? document.getElementById(inputId) : null;
+
+            return $other ? parseDate($other.value, this.format) : null;
+        }
+
+        isOutOfRange(date) {
+            const { datePickerMin, datePickerMax, datePickerMinInput, datePickerMaxInput } = this.$root.dataset;
+            const min = this.readLimit(datePickerMin, datePickerMinInput);
+            const max = this.readLimit(datePickerMax, datePickerMaxInput);
+
+            return Boolean((min && dayKey(date) < dayKey(min)) || (max && dayKey(date) > dayKey(max)));
+        }
+
         resolveName() {
             const explicit = this.$root.dataset.datePickerLabel;
 
@@ -523,6 +544,12 @@
             $day.classList.toggle('app-date-picker__day--today', isToday);
             $day.classList.toggle('app-date-picker__day--selected', isSelected);
 
+            // aria-disabled, not disabled, so the arrow keys can still move across the day.
+            if (this.isOutOfRange(date)) {
+                $day.classList.add('app-date-picker__day--disabled');
+                $day.setAttribute('aria-disabled', 'true');
+            }
+
             if (isToday) {
                 $day.setAttribute('aria-current', 'date');
             }
@@ -573,11 +600,13 @@
             }
 
             if ($button.dataset.date) {
-                this.select(fromDayKey($button.dataset.date));
+                if ($button.getAttribute('aria-disabled') !== 'true') {
+                    this.select(fromDayKey($button.dataset.date));
+                }
             } else if ($button.dataset.datePickerStep) {
                 this.focusDay = addMonths(this.focusDay, Number($button.dataset.datePickerStep));
                 this.render();
-            } else if ($button === this.$today) {
+            } else if ($button === this.$today && !this.isOutOfRange(today())) {
                 this.select(today());
             }
         }

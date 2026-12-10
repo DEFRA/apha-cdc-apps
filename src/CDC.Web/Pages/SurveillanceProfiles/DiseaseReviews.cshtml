@@ -78,7 +78,7 @@
             }
             <input class="govuk-input app-review-timings__date @(fromError is null ? null : "govuk-input--error")" id="FromDate" name="FromDate" type="text"
                    value="@Model.FromDate" autocomplete="off" aria-describedby="FromDate-hint@(fromError is null ? null : " FromDate-error")"
-                   data-module="app-date-picker" data-date-picker-label="Choose from date" />
+                   data-module="app-date-picker" data-date-picker-label="Choose from date" data-date-picker-max="today" />
         </div>
         <label class="govuk-label app-review-timings__label" for="ToDate">To</label>
         <div class="govuk-form-group app-review-timings__field app-review-timings__field--date @(toError is null ? null : "govuk-form-group--error")">
@@ -91,7 +91,7 @@
             }
             <input class="govuk-input app-review-timings__date @(toError is null ? null : "govuk-input--error")" id="ToDate" name="ToDate" type="text"
                    value="@Model.ToDate" autocomplete="off" aria-describedby="ToDate-hint@(toError is null ? null : " ToDate-error")"
-                   data-module="app-date-picker" data-date-picker-label="Choose to date" />
+                   data-module="app-date-picker" data-date-picker-label="Choose to date" data-date-picker-min-input="FromDate" />
         </div>
         <button type="submit" class="govuk-button app-review-timings__button" data-module="govuk-button">Generate report</button>
     </div>

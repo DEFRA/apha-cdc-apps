@@ -90,6 +90,15 @@ public class DiseaseReviewsModel(
         var author = Authors.FirstOrDefault(user => user.Id == AuthorId);
         var description = Description?.Trim() ?? string.Empty;
 
+        if (fromDate is { } fromValue && fromValue > clock.GetLocalNow().Date)
+        {
+            ModelState.AddModelError(nameof(FromDate), "The from date must not be in the future");
+        }
+        else if (fromDate is { } start && toDate is { } end && end < start)
+        {
+            ModelState.AddModelError(nameof(ToDate), "The to date must not be before the from date");
+        }
+
         if (author is null)
         {
             ModelState.AddModelError(nameof(AuthorId), "Select an author");
