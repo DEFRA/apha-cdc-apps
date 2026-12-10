@@ -140,6 +140,9 @@ public class DiseaseReviewsModelTests
     [InlineData("1 January 2027", "", null, "Enter a to date")]
     [InlineData("1 January 2027", "soon", null, "The to date must be a real date, for example 1 January 2027")]
     [InlineData("1 January 2027", "7 June 2079", null, "The to date must be between 1 January 1900 and 6 June 2079")]
+    [InlineData("5 March 2027", "31 December 2027", "The from date must not be in the future", null)]
+    [InlineData("5 March 2027", "1 January 2027", "The from date must not be in the future", null)]
+    [InlineData("10 January 2027", "9 January 2027", null, "The to date must not be before the from date")]
     public async Task OnPostAsync_ShowsWhyADateCannotBeUsed_AndDoesNotAskForTheReport(string? from, string? to, string? fromError, string? toError)
     {
         var reports = ReportsReturning(new DiseaseReviewsReportDto());
@@ -158,6 +161,21 @@ public class DiseaseReviewsModelTests
         Assert.Equal(from, model.FromDate);
         Assert.Equal(to, model.ToDate);
         Assert.Equal([Jane, Sam], model.Authors);
+    }
+
+    [Theory]
+    [InlineData("4 March 2027", "4 March 2027")]
+    [InlineData("4 March 2027", "5 March 2027")]
+    public async Task OnPostAsync_AcceptsAFromDateOfTodayAndAToDateOnOrAfterIt(string from, string to)
+    {
+        var reports = ReportsReturning(new DiseaseReviewsReportDto());
+        var model = CreatePage(reports);
+        model.FromDate = from;
+        model.ToDate = to;
+
+        Assert.IsType<FileContentResult>(await model.OnPostAsync(CancellationToken.None));
+
+        Assert.Equal(new DateTime(2027, 3, 4), reports.RequestedDiseaseReviews!.Value.FromDate);
     }
 
     [Theory]

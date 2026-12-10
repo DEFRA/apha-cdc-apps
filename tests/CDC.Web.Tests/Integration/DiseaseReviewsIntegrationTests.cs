@@ -142,7 +142,7 @@ public partial class DiseaseReviewsIntegrationTests
         using var factory = CreateFactory(report, pdf);
         var client = await factory.SignedInClientAsync();
 
-        var response = await PostAsync(client, "1 February 2027", "28 February 2027", Jane.Id.ToString(), "<i>Quarterly</i> <b>check</b>");
+        var response = await PostAsync(client, "1 February 2025", "28 February 2025", Jane.Id.ToString(), "<i>Quarterly</i> <b>check</b>");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
@@ -154,7 +154,7 @@ public partial class DiseaseReviewsIntegrationTests
         LogoHeaderAssertions.AssertOnce(html);
         Assert.True(html.IndexOf("<header class=\"logo-header", StringComparison.Ordinal) < html.IndexOf("<p class=\"drr-line\">", StringComparison.Ordinal));
         Assert.Contains("<p class=\"drr-line\"><i>Quarterly</i> <b>check</b></p>", html);
-        Assert.Contains("<p class=\"drr-line\">Jane Doe due between 01-02-2027 and 28-02-2027</p>", html);
+        Assert.Contains("<p class=\"drr-line\">Jane Doe due between 01-02-2025 and 28-02-2025</p>", html);
         Assert.Contains("<h1 class=\"drr-profile-name\">Avian <em>influenza</em> v2.1</h1>", html);
         Assert.Contains("<th scope=\"col\" class=\"drr-table__section\">Section</th>", html);
         Assert.Contains("<th scope=\"col\">Policy Review Due Date</th>", html);
@@ -165,7 +165,7 @@ public partial class DiseaseReviewsIntegrationTests
         Assert.True(html.IndexOf("1: Summary &amp; overview", StringComparison.Ordinal) < html.IndexOf("2: Control", StringComparison.Ordinal));
         Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt;Anthrax v1.0", html);
         Assert.DoesNotContain("<script>", html);
-        Assert.Contains("Jane Doe due 01-02-27-28-02-27", pdf.FooterHtml);
+        Assert.Contains("Jane Doe due 01-02-25-28-02-25", pdf.FooterHtml);
         Assert.Contains("Page <span class=\"pageNumber\"></span> of <span class=\"totalPages\"></span>", pdf.FooterHtml);
     }
 
@@ -176,10 +176,10 @@ public partial class DiseaseReviewsIntegrationTests
         using var factory = CreateFactory(ReportOf(), pdf);
         var client = await factory.SignedInClientAsync();
 
-        var response = await PostAsync(client, "1 February 2027", "28 February 2027", Jane.Id.ToString(), string.Empty);
+        var response = await PostAsync(client, "1 February 2025", "28 February 2025", Jane.Id.ToString(), string.Empty);
 
         Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
-        Assert.Contains("Jane Doe due between 01-02-2027 and 28-02-2027", pdf.Html);
+        Assert.Contains("Jane Doe due between 01-02-2025 and 28-02-2025", pdf.Html);
         LogoHeaderAssertions.AssertOnce(pdf.Html!);
         Assert.DoesNotContain("<h1 class=\"drr-profile-name\">", pdf.Html);
     }
@@ -216,7 +216,7 @@ public partial class DiseaseReviewsIntegrationTests
         using var factory = CreateFactory(ReportOf(), new CapturingPdfService());
         var client = await factory.SignedInClientAsync();
 
-        var response = await PostAsync(client, "1 February 2027", "28 February 2027", Guid.NewGuid().ToString(), new string('a', 256));
+        var response = await PostAsync(client, "1 February 2025", "28 February 2025", Guid.NewGuid().ToString(), new string('a', 256));
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Contains("<a href=\"#AuthorId\">Select an author</a>", body);
@@ -244,7 +244,7 @@ public partial class DiseaseReviewsIntegrationTests
         using var factory = CreateFactory(reports, new CapturingPdfService());
         var client = await factory.SignedInClientAsync();
 
-        var response = await PostAsync(client, "1 February 2027", "28 February 2027", Jane.Id.ToString(), string.Empty);
+        var response = await PostAsync(client, "1 February 2025", "28 February 2025", Jane.Id.ToString(), string.Empty);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -255,12 +255,12 @@ public partial class DiseaseReviewsIntegrationTests
         using var factory = CreateFactory(ReportOf(), new CapturingPdfService(new PdfRenderException("no browser")));
         var client = await factory.SignedInClientAsync();
 
-        var response = await PostAsync(client, "1 February 2027", "28 February 2027", Jane.Id.ToString(), string.Empty);
+        var response = await PostAsync(client, "1 February 2025", "28 February 2025", Jane.Id.ToString(), string.Empty);
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("We could not create the disease reviews report. Try again later.", body);
-        Assert.Contains("value=\"1 February 2027\"", body);
+        Assert.Contains("value=\"1 February 2025\"", body);
         Assert.Contains($"<option value=\"{Jane.Id}\" selected=\"selected\">Jane Doe</option>", body);
     }
 
