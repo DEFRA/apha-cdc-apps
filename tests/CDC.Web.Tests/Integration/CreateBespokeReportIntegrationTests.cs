@@ -60,6 +60,8 @@ public partial class CreateBespokeReportIntegrationTests
         Assert.Contains("Remove selection", body);
         Assert.Contains("Save template as", body);
         Assert.Contains("Generate bespoke report", body);
+        Assert.Contains("data-bespoke-generate", body);
+        Assert.Contains("data-bespoke-selection-warning tabindex=\"-1\" hidden=\"hidden\"", body);
         Assert.Contains("id=\"save-as-dialog\"", body);
         Assert.Contains("data-open-on-load=\"false\"", body);
         Assert.DoesNotContain("data-open-on-load=\"true\"", body);
@@ -172,7 +174,7 @@ public partial class CreateBespokeReportIntegrationTests
     }
 
     [Fact]
-    public async Task Generate_DownloadsThePdf_WithoutAskingForASelection_WhenNothingIsTicked()
+    public async Task Generate_ShowsTheWarningAndDownloadsNoPdf_WhenNothingIsTicked()
     {
         var builder = new FakeBespokeReportPdfBuilder();
         using var factory = CreateFactory(new FakeBespokeReportTemplatesApiService(), builder: builder);
@@ -182,12 +184,14 @@ public partial class CreateBespokeReportIntegrationTests
         var response = await client.PostAsync(
             $"{PageUrl}?handler=Generate",
             new FormUrlEncodedContent([new("__RequestVerificationToken", token)]));
+        var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
-        Assert.Empty(builder.Selection!.Sections);
-        Assert.Empty(builder.Selection.Questions);
-        Assert.Empty(builder.Selection.Guidance);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        Assert.Null(builder.Selection);
+        Assert.Contains("Please select at least one report section before generating the report.", body);
+        Assert.Contains("data-bespoke-selection-warning tabindex=\"-1\">", body);
+        Assert.DoesNotContain("hidden=\"hidden\"", body[body.IndexOf("data-bespoke-selection-warning", StringComparison.Ordinal)..][..120]);
     }
 
     [Fact]

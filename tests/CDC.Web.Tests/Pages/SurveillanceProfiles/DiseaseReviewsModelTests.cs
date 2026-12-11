@@ -130,6 +130,37 @@ public class DiseaseReviewsModelTests
         Assert.Equal(new DateTime(2079, 6, 6), reports.RequestedDiseaseReviews!.Value.ToDate);
     }
 
+    [Fact]
+    public async Task OnPostAsync_ShowsAnError_AndDoesNotAskForTheReport_WhenTheFromDateIsAfterTheToDate()
+    {
+        var reports = ReportsReturning(new DiseaseReviewsReportDto());
+        var model = CreatePage(reports);
+        model.FromDate = "2 January 2027";
+        model.ToDate = "1 January 2027";
+
+        var result = await model.OnPostAsync(CancellationToken.None);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Null(reports.RequestedDiseaseReviews);
+        Assert.Equal([DiseaseReviewsModel.FromDateAfterToDateMessage], ErrorsFor(model, nameof(DiseaseReviewsModel.FromDate)));
+        Assert.Empty(ErrorsFor(model, nameof(DiseaseReviewsModel.ToDate)));
+        Assert.Equal("The from date must be on or before the to date", DiseaseReviewsModel.FromDateAfterToDateMessage);
+    }
+
+    [Fact]
+    public async Task OnPostAsync_AcceptsAFromDateThatIsTheSameDayAsTheToDate()
+    {
+        var reports = ReportsReturning(new DiseaseReviewsReportDto());
+        var model = CreatePage(reports);
+        model.FromDate = "1 January 2027";
+        model.ToDate = "1 January 2027";
+
+        Assert.IsType<FileContentResult>(await model.OnPostAsync(CancellationToken.None));
+
+        Assert.Equal(new DateTime(2027, 1, 1), reports.RequestedDiseaseReviews!.Value.FromDate);
+        Assert.Equal(new DateTime(2027, 1, 1), reports.RequestedDiseaseReviews!.Value.ToDate);
+    }
+
     [Theory]
     [InlineData("", "31 December 2027", "Enter a from date", null)]
     [InlineData("   ", "31 December 2027", "Enter a from date", null)]

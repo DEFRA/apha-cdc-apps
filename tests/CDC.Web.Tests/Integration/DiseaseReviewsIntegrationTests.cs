@@ -211,6 +211,23 @@ public partial class DiseaseReviewsIntegrationTests
     }
 
     [Fact]
+    public async Task Post_WithTheFromDateAfterTheToDate_ShowsTheErrorLinkedToTheFromField_AndKeepsWhatWasTyped()
+    {
+        var pdf = new CapturingPdfService();
+        using var factory = CreateFactory(ReportOf(), pdf);
+        var client = await factory.SignedInClientAsync();
+
+        var response = await PostAsync(client, "2 February 2027", "1 February 2027", Sam.Id.ToString(), string.Empty);
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Null(pdf.Html);
+        Assert.Contains("<a href=\"#FromDate\">The from date must be on or before the to date</a>", body);
+        Assert.Contains("value=\"2 February 2027\"", body);
+        Assert.Contains("value=\"1 February 2027\"", body);
+    }
+
+    [Fact]
     public async Task Post_WithAnUnknownAuthorAndALongDescription_ShowsBothErrors()
     {
         using var factory = CreateFactory(ReportOf(), new CapturingPdfService());
