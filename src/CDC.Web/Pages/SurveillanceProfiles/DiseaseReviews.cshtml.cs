@@ -41,6 +41,9 @@ public class DiseaseReviewsModel(
     /// <summary>The longest description accepted, which is as much as the legacy rich text editor let a user type.</summary>
     public const int MaxDescriptionLength = 255;
 
+    /// <summary>The message shown when the from date is later than the to date.</summary>
+    public const string FromDateAfterToDateMessage = "The from date must be on or before the to date";
+
     // The review date columns cannot hold a date outside this range, so the report cannot be run for one.
     private static readonly string SupportedDateRange =
         $"{ProfileRevisionDatesForm.MinimumDate.ToString(ProfileRevisionDatesForm.DateFormat, CultureInfo.InvariantCulture)} " +
@@ -89,6 +92,11 @@ public class DiseaseReviewsModel(
         var toDate = ReadDate(ToDate, nameof(ToDate), "to date");
         var author = Authors.FirstOrDefault(user => user.Id == AuthorId);
         var description = Description?.Trim() ?? string.Empty;
+
+        if (fromDate is { } start && toDate is { } end && start > end)
+        {
+            ModelState.AddModelError(nameof(FromDate), FromDateAfterToDateMessage);
+        }
 
         if (author is null)
         {
