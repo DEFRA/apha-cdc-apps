@@ -13,8 +13,20 @@ function buildPage() {
         <button type="submit" id="edit-save">Save</button>
       </dialog>
       <input id="other" type="text" value="">
+      <div hidden data-bespoke-selection-warning tabindex="-1">Please select at least one report section before generating the report.</div>
+      <input type="checkbox" id="node-profile" name="CheckedNodes" value="3f2504e0-4f89-11d3-9a0c-0305e82c33010">
+      <input type="checkbox" id="node-section" name="CheckedNodes" value="3f2504e0-4f89-11d3-9a0c-0305e82c33011">
+      <button type="submit" id="generate" data-bespoke-generate>Generate bespoke report</button>
+      <button type="submit" id="update">Update template</button>
     </form>
   `;
+}
+
+function submitWith(submitter) {
+  const event = new SubmitEvent('submit', { submitter, bubbles: true, cancelable: true });
+  document.querySelector('form').dispatchEvent(event);
+
+  return event;
 }
 
 function type(input, value) {
@@ -99,5 +111,50 @@ describe('bespoke report page script', () => {
     document.getElementById('save-as-dialog').dispatchEvent(new Event('close'));
 
     expect(title.value).toBe('Alpha');
+  });
+
+  describe('Generate bespoke report', () => {
+    const warning = () => document.querySelector('[data-bespoke-selection-warning]');
+    const generate = () => document.getElementById('generate');
+
+    beforeEach(() => {
+      document.getElementById('node-profile').checked = false;
+      document.getElementById('node-section').checked = false;
+      warning().hidden = true;
+    });
+
+    it('stops the report and shows the warning when nothing is ticked', () => {
+      const event = submitWith(generate());
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(warning().hidden).toBe(false);
+      expect(document.activeElement).toBe(warning());
+    });
+
+    it('does not count the profile node as a section', () => {
+      document.getElementById('node-profile').checked = true;
+
+      const event = submitWith(generate());
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(warning().hidden).toBe(false);
+    });
+
+    it('lets the report through, and clears the warning, once a section is ticked', () => {
+      submitWith(generate());
+      document.getElementById('node-section').checked = true;
+
+      const event = submitWith(generate());
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(warning().hidden).toBe(true);
+    });
+
+    it('leaves the other buttons of the form alone', () => {
+      const event = submitWith(document.getElementById('update'));
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(warning().hidden).toBe(true);
+    });
   });
 });

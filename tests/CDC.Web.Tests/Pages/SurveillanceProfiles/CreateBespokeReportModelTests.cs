@@ -556,7 +556,7 @@ public class CreateBespokeReportModelTests
     }
 
     [Fact]
-    public async Task OnPostGenerateAsync_BuildsTheReportWithNoSelection_WhenNothingIsTicked()
+    public async Task OnPostGenerateAsync_ShowsTheWarning_AndBuildsNoReport_WhenNothingIsTicked()
     {
         var builder = new FakeBespokeReportPdfBuilder();
         var model = CreateModel(builder: builder);
@@ -564,14 +564,26 @@ public class CreateBespokeReportModelTests
 
         var result = await model.OnPostGenerateAsync(CancellationToken.None);
 
-        var file = Assert.IsType<FileContentResult>(result);
-        Assert.Equal("application/pdf", file.ContentType);
-        Assert.Equal("Bespoke Profile Report.pdf", file.FileDownloadName);
+        Assert.IsType<PageResult>(result);
+        Assert.True(model.NoSectionsSelected);
         Assert.Null(model.ErrorMessage);
-        Assert.Equal(ProfileVersionId, builder.ProfileVersionId);
-        Assert.Empty(builder.Selection!.Sections);
-        Assert.Empty(builder.Selection.Questions);
-        Assert.Empty(builder.Selection.Guidance);
+        Assert.Null(builder.Selection);
+        Assert.NotNull(model.Tree);
+        Assert.Equal("Please select at least one report section before generating the report.", CreateBespokeReportModel.NoSectionsSelectedMessage);
+    }
+
+    [Fact]
+    public async Task OnPostGenerateAsync_ShowsTheWarning_WhenOnlyJunkOrTheProfileItselfIsTicked()
+    {
+        var builder = new FakeBespokeReportPdfBuilder();
+        var model = CreateModel(builder: builder);
+        model.CheckedNodes = ["junk", $"{ProfileVersionId:D}0"];
+
+        var result = await model.OnPostGenerateAsync(CancellationToken.None);
+
+        Assert.IsType<PageResult>(result);
+        Assert.True(model.NoSectionsSelected);
+        Assert.Null(builder.Selection);
     }
 
     [Fact]
@@ -585,6 +597,7 @@ public class CreateBespokeReportModelTests
 
         Assert.IsType<FileContentResult>(result);
         Assert.Null(model.ErrorMessage);
+        Assert.False(model.NoSectionsSelected);
         Assert.Empty(builder.Selection!.Sections);
         Assert.Equal([Question.Id], builder.Selection.Questions);
     }
