@@ -53,6 +53,16 @@
 
         @if (Model.Tree is not null)
         {
+            @* Always in the page so bespoke-report.js can show it, and clear it again after a download, which leaves the page as it is. *@
+            <div class="govuk-error-summary" data-module="govuk-error-summary" data-bespoke-selection-warning tabindex="-1" hidden="@(Model.NoSectionsSelected ? null : "hidden")">
+                <div role="alert">
+                    <h2 class="govuk-error-summary__title">There is a problem</h2>
+                    <div class="govuk-error-summary__body">
+                        <p class="govuk-body">@CDC.Web.Pages.SurveillanceProfiles.CreateBespokeReportModel.NoSectionsSelectedMessage</p>
+                    </div>
+                </div>
+            </div>
+
             <p class="govuk-body" id="bespoke-intro">@Model.IntroText</p>
 
             @* Choosing a template reloads the page with it selected, as the legacy drop-down's postback did. *@
@@ -184,7 +194,7 @@
                         }
                     </div>
                     <div class="govuk-button-group">
-                        <button type="submit" asp-page-handler="Generate" class="govuk-button" data-module="govuk-button">Generate bespoke report</button>
+                        <button type="submit" asp-page-handler="Generate" class="govuk-button" data-module="govuk-button" data-bespoke-generate>Generate bespoke report</button>
                     </div>
                 </div>
             </form>

@@ -22,7 +22,11 @@ public enum BespokeNodeType
 /// <param name="Sections">The ticked sections, which are the only ones printed.</param>
 /// <param name="Questions">The ticked questions, whose answer tables are printed.</param>
 /// <param name="Guidance">The questions whose guidance tables are printed.</param>
-public sealed record BespokeReportSelection(IReadOnlySet<Guid> Sections, IReadOnlySet<Guid> Questions, IReadOnlySet<Guid> Guidance);
+public sealed record BespokeReportSelection(IReadOnlySet<Guid> Sections, IReadOnlySet<Guid> Questions, IReadOnlySet<Guid> Guidance)
+{
+    /// <summary>Gets a value indicating whether nothing at all was ticked, so a report would hold no sections.</summary>
+    public bool IsEmpty => Sections.Count == 0 && Questions.Count == 0 && Guidance.Count == 0;
+}
 
 /// <summary>How a call to CDC.Api's bespoke report template endpoints turned out.</summary>
 public enum BespokeTemplatesOutcome

@@ -43,6 +43,9 @@ public class CreateBespokeReportModel(
     /// <summary>The message shown when the bespoke report could not be built.</summary>
     public const string GenerateFailureMessage = "We could not generate the bespoke report. Try again later.";
 
+    /// <summary>The warning shown when the report is asked for with nothing ticked.</summary>
+    public const string NoSectionsSelectedMessage = "Please select at least one report section before generating the report.";
+
     /// <summary>The message shown when a template change could not be saved.</summary>
     public const string SaveFailureMessage = "We could not save the template. Try again later.";
 
@@ -105,6 +108,9 @@ public class CreateBespokeReportModel(
 
     /// <summary>Gets the message shown when something went wrong, otherwise <see langword="null"/>.</summary>
     public string? ErrorMessage { get; private set; }
+
+    /// <summary>Gets a value indicating whether the report was asked for with nothing ticked, so the warning is shown.</summary>
+    public bool NoSectionsSelected { get; private set; }
 
     /// <summary>Gets the problem with the "Save template as" title, otherwise <see langword="null"/>.</summary>
     public string? NewTitleError { get; private set; }
@@ -243,13 +249,20 @@ public class CreateBespokeReportModel(
     }
 
     /// <summary>Builds the bespoke report for the ticked nodes and downloads it ("Generate bespoke report").</summary>
-    /// <remarks>Nothing needs to be ticked, as in the legacy <c>GenerateCustomPdf</c>, which asked for no selection and built the
-    /// report from whatever was ticked: with nothing ticked that is the front page and the closing note, with no sections.</remarks>
+    /// <remarks>The legacy <c>GenerateCustomPdf</c> built a report with no sections when nothing was ticked. At the business's
+    /// request (UAT feedback) that is now refused with <see cref="NoSectionsSelectedMessage"/> instead of downloading a blank PDF.</remarks>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The PDF, named after the selected template, or the page with what went wrong.</returns>
     public async Task<IActionResult> OnPostGenerateAsync(CancellationToken cancellationToken)
     {
         var selection = BespokeReportNodes.ToSelection(CheckedNodes);
+
+        if (selection.IsEmpty)
+        {
+            NoSectionsSelected = true;
+
+            return await RedisplayAsync(cancellationToken);
+        }
 
         try
         {
