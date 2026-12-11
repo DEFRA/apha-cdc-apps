@@ -65,7 +65,7 @@
 <h1 class="govuk-heading-l">Review timings</h1>
 
 @* Each label sits to the left of its control, as in the legacy page; From, To and Generate report share the first row. *@
-<form method="post" autocomplete="off" novalidate>
+<form method="post" autocomplete="off" novalidate data-app-clear-errors-on-submit>
     <div class="app-review-timings__row app-review-timings__row--dates">
         <label class="govuk-label app-review-timings__label" for="FromDate">From</label>
         <div class="govuk-form-group app-review-timings__field app-review-timings__field--date @(fromError is null ? null : "govuk-form-group--error")">
@@ -155,4 +155,5 @@
 
 @section Scripts {
     <script src="~/js/edit-profile-title.js" asp-append-version="true"></script>
+    <script src="~/js/clear-errors-on-submit.js" asp-append-version="true"></script>
 }

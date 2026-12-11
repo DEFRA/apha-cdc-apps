@@ -44,6 +44,8 @@ public partial class DiseaseReviewsIntegrationTests
         Assert.Contains("contenteditable=\"true\"", page);
         Assert.Contains("Generate report</button>", page);
         Assert.Contains("/js/edit-profile-title.js", page);
+        Assert.Contains("/js/clear-errors-on-submit.js", page);
+        Assert.Contains("novalidate data-app-clear-errors-on-submit", page);
         Assert.Contains("/js/date-picker.js", page);
         Assert.Contains("data-module=\"app-date-picker\" data-date-picker-label=\"Choose from date\"", page);
         Assert.Contains("data-module=\"app-date-picker\" data-date-picker-label=\"Choose to date\"", page);
