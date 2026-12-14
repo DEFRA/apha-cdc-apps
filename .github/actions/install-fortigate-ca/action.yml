@@ -1,7 +1,7 @@
 name: Install FortiGate TLS-inspection CA certificates
 description: >
-  Decodes the FortiGate root and issuing CA certificates from base64 values into build/certs so the
-  Dockerfiles can bake them into the image. Fails when a certificate is missing, expired or expires
+  Decodes the FortiGate root and issuing CA certificates from base64 values into build/certs as PEM
+  files (*.crt) so the Dockerfiles can bake them into the image. Fails when a certificate is missing, expired or expires
   within 14 days, and warns when one expires within 30 days. Secrets must be passed in as inputs, because composite actions
   cannot read the secrets context.
  
@@ -35,8 +35,8 @@ runs:
         $certDir = Join-Path $env:GITHUB_WORKSPACE "build/certs"
         New-Item -ItemType Directory -Force -Path $certDir | Out-Null
         $items = @(
-          @{ Secret = "FORTIGATE_ROOT_CA_CERT_BASE64"; File = "fortigate-root-ca.cer"; Output = "root_thumbprint" },
-          @{ Secret = "FORTIGATE_CA_CERT_BASE64"; File = "fortigate-ca.cer"; Output = "thumbprint" }
+          @{ Secret = "FORTIGATE_ROOT_CA_CERT_BASE64"; File = "fortigate-root-ca.crt"; Output = "root_thumbprint" },
+          @{ Secret = "FORTIGATE_CA_CERT_BASE64"; File = "fortigate-ca.crt"; Output = "thumbprint" }
         )
         foreach ($item in $items) {
           $value = [Environment]::GetEnvironmentVariable($item.Secret)
@@ -58,6 +58,7 @@ runs:
           if ($daysLeft -lt 30) {
             Write-Host "::warning::Certificate in $($item.Secret) expires in $daysLeft days. Update the secret before then."
           }
-          [System.IO.File]::WriteAllBytes((Join-Path $certDir $item.File), $bytes)
+          # The Linux images need PEM files named *.crt for update-ca-certificates, whichever format the secret holds.
+          [System.IO.File]::WriteAllText((Join-Path $certDir $item.File), $cert.ExportCertificatePem() + "`n", [System.Text.UTF8Encoding]::new($false))
           "$($item.Output)=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
         }

@@ -137,7 +137,7 @@ public sealed partial class PlaywrightPdfService : IPlaywrightPdfService, IAsync
 
     private static string Millimetres(double value) => string.Create(CultureInfo.InvariantCulture, $"{value}mm");
 
-    // No channel runs Playwright's headless shell; neither Chromium build runs in a Windows Server Core image (see the CDC.Web Dockerfile).
+    // No channel runs Playwright's headless shell, which the CDC.Web Dockerfile installs. Playwright starts Chromium with its sandbox off by default.
     internal static BrowserTypeLaunchOptions BuildLaunchOptions(string? browserChannel) => new()
     {
         Headless = true,
