@@ -53,6 +53,9 @@ case "${MANIFEST_MEDIA_TYPE}" in
   "" | None)
     echo "::warning::Could not read the manifest media type from ECR (is ecr:BatchGetImage allowed for the publishing role?)."
     ;;
+  *)
+    echo "Single image manifest confirmed."
+    ;;
 esac
 RELEASE_TAG="v${RELEASE_VERSION}-${DIGEST_SUFFIX}"
 RELEASE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${RELEASE_TAG}"

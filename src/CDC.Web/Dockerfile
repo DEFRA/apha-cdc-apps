@@ -65,7 +65,10 @@ RUN mkdir -p /app/Logs \
 USER $APP_UID
 
 # Fails the build if the browser cannot print a page as the non-root user; DEBUG logs the browser's launch details to the build output.
-RUN DEBUG=pw:browser /app/.playwright/node/linux-x64/node /app/.playwright/package/cli.js pdf about:blank /tmp/smoke.pdf \
+RUN DEBUG=pw:browser \
+    /app/.playwright/node/linux-x64/node \
+    /app/.playwright/package/cli.js \
+    pdf about:blank /tmp/smoke.pdf \
     && test -s /tmp/smoke.pdf \
     && rm /tmp/smoke.pdf
 
