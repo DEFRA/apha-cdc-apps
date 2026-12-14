@@ -61,6 +61,12 @@ public interface IApiClient
     /// row comes back as a limited-access user. Nothing is created or changed in CDC.Api.</summary>
     Task<ResolveInternalUserResult> GetInternalUserAsync(Guid ssoUserIdInt, CancellationToken cancellationToken = default);
 
+    /// <summary>Reads the current role flags of the internal user with a <c>[dbo].[User].Id</c> via
+    /// <c>GET /api/users/internal/by-id/{userId}</c>, so the session of a user LoadTesting signed in, who has no Entra ID object id, can
+    /// follow changes to the user's permissions. A user with no row comes back as a limited-access user, and the name is not read. Nothing
+    /// is created or changed in CDC.Api.</summary>
+    Task<ResolveInternalUserResult> GetInternalUserByIdAsync(Guid userId, CancellationToken cancellationToken = default);
+
     /// <summary>Finds the user holding an email address, for a LoadTesting sign-in, via <c>POST /api/users/internal/lookup</c> or
     /// <c>POST /api/users/external/lookup</c>. Nothing is created or changed in CDC.Api.</summary>
     /// <param name="kind">The kind of sign-in the user is wanted for.</param>
@@ -436,9 +442,15 @@ public sealed class ApiClient(HttpClient httpClient) : IApiClient
         return new ResolveInternalUserResult(ResolveInternalUserOutcome.Error, null);
     }
 
-    public async Task<ResolveInternalUserResult> GetInternalUserAsync(Guid ssoUserIdInt, CancellationToken cancellationToken = default)
+    public async Task<ResolveInternalUserResult> GetInternalUserAsync(Guid ssoUserIdInt, CancellationToken cancellationToken = default) =>
+        await ReadInternalUserAsync($"/api/users/internal/{ssoUserIdInt}", cancellationToken);
+
+    public async Task<ResolveInternalUserResult> GetInternalUserByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        await ReadInternalUserAsync($"/api/users/internal/by-id/{userId}", cancellationToken);
+
+    private async Task<ResolveInternalUserResult> ReadInternalUserAsync(string path, CancellationToken cancellationToken)
     {
-        using var response = await httpClient.GetAsync($"/api/users/internal/{ssoUserIdInt}", cancellationToken);
+        using var response = await httpClient.GetAsync(path, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
