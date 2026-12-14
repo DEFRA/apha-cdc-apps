@@ -47,6 +47,16 @@ public interface IUserService
     Task<InternalUser> GetInternalUserAsync(Guid ssoUserIdInt, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Reads the current role flags of an internal user by their <c>[dbo].[User].Id</c>, so the session of a user who signed in without
+    /// an Entra ID object id (LoadTesting) can be kept in step with the database. It is the record every request already reads for its
+    /// acting user. Read-only. A user with no row - deleted since - is returned as a limited-access user. The name is not read.
+    /// </summary>
+    /// <param name="userId">The user's <c>[dbo].[User].Id</c>.</param>
+    /// <param name="cancellationToken">Cancels the database call.</param>
+    /// <returns>The user's current role flags, or a limited-access user when there is no such row.</returns>
+    Task<InternalUser> GetInternalUserByIdAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Finds the one user holding an email address and checks that the user could sign in as the kind of user asked for, so
     /// CDC.Web's LoadTesting can sign that user in without the identity provider. Read-only: nothing is linked, backfilled or created.
     /// </summary>

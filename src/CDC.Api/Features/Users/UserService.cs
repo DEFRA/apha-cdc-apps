@@ -95,6 +95,24 @@ public sealed class UserService(IUserRepository userRepository, ILogger<UserServ
         await userRepository.GetBySsoUserIdIntAsync(ssoUserIdInt, cancellationToken)
         ?? LimitedAccessUser(string.Empty, string.Empty);
 
+    /// <inheritdoc />
+    public async Task<InternalUser> GetInternalUserByIdAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var acting = await userRepository.GetActingUserAsync(userId, cancellationToken);
+
+        return acting is null
+            ? LimitedAccessUser(string.Empty, string.Empty)
+            : new InternalUser
+            {
+                Id = acting.Id,
+                UserName = string.Empty,
+                FullName = string.Empty,
+                SsoUserIdInt = acting.SsoUserIdInt,
+                IsProfileEditor = acting.IsProfileEditor,
+                IsPolicyProfileUser = acting.IsPolicyProfileUser
+            };
+    }
+
     private async Task<InternalUser> FindInternalUserAsync(ResolveInternalUserCommand command, CancellationToken cancellationToken)
     {
         var bySsoId = await userRepository.GetBySsoUserIdIntAsync(command.SsoUserIdInt, cancellationToken);

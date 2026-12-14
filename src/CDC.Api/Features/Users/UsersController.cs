@@ -76,6 +76,23 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     }
 
     /// <summary>
+    /// Reads the current role flags of the internal user with a <c>[dbo].[User].Id</c>, so CDC.Web can keep the session of a user who
+    /// signed in without an Entra ID object id (LoadTesting) in step with the database on every request. Read-only. A user with no row
+    /// is returned as a limited-access user: <c>Id</c> empty and both role flags <see langword="false"/>. The name is not read.
+    /// </summary>
+    /// <param name="userId">The user's <c>[dbo].[User].Id</c>.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The user's current role flags, or a limited-access user when none matches.</returns>
+    [HttpGet("internal/by-id/{userId:guid}")]
+    [ProducesResponseType(typeof(InternalUserDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<InternalUserDto>> GetInternalUserById(Guid userId, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetInternalUserByIdQuery { UserId = userId }, cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
     /// Finds the internal user holding an email address, so CDC.Web's LoadTesting can sign that user in without Entra ID. Read-only:
     /// no user is created and no identifier is recorded.
     /// </summary>
