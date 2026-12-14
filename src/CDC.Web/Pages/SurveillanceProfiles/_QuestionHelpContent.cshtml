@@ -1,0 +1,9 @@
+<h3 class="govuk-heading-s">@CDC.Web.Infrastructure.ProfileTitleHtmlFormatter.Format(Model.QuestionName)</h3>
+@if (Model.HasGuidance)
+{
+    <div class="govuk-body">@Html.Raw(Model.GuidanceHtml)</div>
+}
+else
+{
+    <p class="govuk-body">There is no user guidance for this question.</p>
+}

@@ -1,15 +1,26 @@
 @page
 @model CDC.Web.Pages.SurveillanceProfiles.ProfileQuestionHelpModel
 @{
-    // The fragment the "User guidance" dialog of the Questions tab shows, so there is no layout around it.
+    // Either a whole page for the pop-up window the help icon opens, as the legacy ProfileQuestionHelp.aspx was, or just the fragment
+    // the "User guidance" dialog of the Questions tab shows when the browser blocks that window. Neither has the site layout around it.
     Layout = null;
 }
-<h3 class="govuk-heading-s">@CDC.Web.Infrastructure.ProfileTitleHtmlFormatter.Format(Model.QuestionName)</h3>
-@if (Model.HasGuidance)
+@if (Model.Standalone)
 {
-    <div class="govuk-body">@Html.Raw(Model.GuidanceHtml)</div>
+    <!DOCTYPE html>
+    <html lang="en" class="govuk-template">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>User guidance - D2R2</title>
+        <link rel="stylesheet" href="~/css/govuk-frontend-6.5.0.min.css" asp-append-version="true" />
+    </head>
+    <body class="govuk-template__body govuk-!-padding-4">
+        <partial name="_QuestionHelpContent" model="Model" />
+    </body>
+    </html>
 }
 else
 {
-    <p class="govuk-body">There is no user guidance for this question.</p>
+    <partial name="_QuestionHelpContent" model="Model" />
 }

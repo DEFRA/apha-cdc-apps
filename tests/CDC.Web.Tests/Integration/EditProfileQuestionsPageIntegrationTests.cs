@@ -245,10 +245,11 @@ public partial class EditProfileQuestionsPageIntegrationTests : IClassFixture<Cd
         Assert.Contains("handler=ValidateSection", body[lowerButtons..formEnd]);
     }
 
-    // The help icon of each question opens its guidance in a dialog, as the legacy page showed it in a pop-up window. The dialog is
-    // outside the form, so nothing in it is posted with the answers.
+    // The help icon of each question opens its guidance in a pop-up window, as the legacy page did, so the question stays usable beside
+    // it. This dialog is only the fallback for a browser that blocks the window. It is outside the form, so nothing in it is posted with
+    // the answers.
     [Fact]
-    public async Task Page_HasTheUserGuidanceDialog_ThatTheHelpIconsOpen()
+    public async Task Page_HasTheUserGuidanceDialog_ThatTheHelpIconsFallBackTo()
     {
         var body = await GetPageAsync(DraftProfile());
 
@@ -280,6 +281,28 @@ public partial class EditProfileQuestionsPageIntegrationTests : IClassFixture<Cd
         Assert.Contains("<div class=\"govuk-body\"><p>Say <em>yes</em> if it is.</p></div>", body);
         Assert.DoesNotContain("<script", body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("<html", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Help_ReturnsAWholePageForThePopUpWindow_WhenStandaloneIsAsked()
+    {
+        var questions = new FakeProfileQuestionsApiService(question: new ProfileQuestionEditDto
+        {
+            Id = QuestionId,
+            Name = "Is <i>Brucella</i> present?",
+            UserGuidance = "<p>Say <em>yes</em> if it is.</p><script>alert(1)</script>"
+        });
+        var body = string.Empty;
+
+        await WithPageAsync(DraftProfile(), async client => body = await client.GetStringAsync($"{HelpPath}?profileQuestionId={QuestionId}&standalone=true"), questions);
+
+        Assert.StartsWith("<!DOCTYPE html>", body.TrimStart());
+        Assert.Contains("<title>User guidance - D2R2</title>", body);
+        Assert.Contains("govuk-frontend-", body);
+        Assert.Contains("<h3 class=\"govuk-heading-s\">Is <i>Brucella</i> present?</h3>", body);
+        Assert.Contains("<div class=\"govuk-body\"><p>Say <em>yes</em> if it is.</p></div>", body);
+        Assert.DoesNotContain("<script", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("govuk-header", body);
     }
 
     [Fact]
