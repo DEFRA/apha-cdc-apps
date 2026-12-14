@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using CDC.Auth.Cidm;
 using CDC.Auth.Entra;
+using CDC.Auth.Entra.Claims;
 using CDC.Web.Authorization.Constants;
 using CDC.Web.Features.Account;
+using CDC.Web.Features.LoadTesting;
 using CDC.Web.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -35,6 +37,8 @@ public sealed class CdcWebTestFactory : WebApplicationFactory<Program>
     public const string RolesQueryKey = "roles";
     public const string ExternalOnlyQueryKey = "externalOnly";
     public const string InternalOnlyQueryKey = "internalOnly";
+    public const string ObjectIdQueryKey = "oid";
+    public const string LoadTestUserIdQueryKey = "loadTestUserId";
     public const string ServiceKey = "test-service-key";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -161,6 +165,17 @@ public sealed class CdcWebTestFactory : WebApplicationFactory<Program>
             else if (query.ContainsKey(InternalOnlyQueryKey))
             {
                 claims.Add(new Claim(ExternalUserClaimTypes.AuthenticationProvider, EntraAuthenticationDefaults.AuthenticationScheme));
+            }
+
+            if (query.TryGetValue(ObjectIdQueryKey, out var objectId))
+            {
+                claims.Add(new Claim(EntraClaimTypes.ObjectId, objectId.ToString()));
+            }
+
+            if (query.TryGetValue(LoadTestUserIdQueryKey, out var loadTestUserId))
+            {
+                claims.Add(new Claim(LoadTestingDefaults.SessionClaimType, bool.TrueString));
+                claims.Add(new Claim(ExternalUserClaimTypes.InternalUserId, loadTestUserId.ToString()));
             }
 
             if (query.TryGetValue(RolesQueryKey, out var roles))

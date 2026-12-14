@@ -327,6 +327,39 @@ public class UserServiceTests
     }
 
     [Fact]
+    public async Task GetInternalUserByIdAsync_ReturnsTheCurrentRoleFlags_OfTheRecordEveryRequestReads()
+    {
+        var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        repository
+            .Setup(repo => repo.GetActingUserAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ActingUser { Id = userId, IsProfileEditor = true, IsPolicyProfileUser = false, SsoUserIdInt = null });
+
+        var user = await CreateService().GetInternalUserByIdAsync(userId, CancellationToken.None);
+
+        user.Id.Should().Be(userId);
+        user.IsProfileEditor.Should().BeTrue();
+        user.IsPolicyProfileUser.Should().BeFalse();
+        user.FullName.Should().BeEmpty();
+        repository.Verify(repo => repo.GetActingUserAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
+        repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task GetInternalUserByIdAsync_ReturnsALimitedAccessUser_WhenTheRowHasBeenDeleted()
+    {
+        var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        repository
+            .Setup(repo => repo.GetActingUserAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ActingUser?)null);
+
+        var user = await CreateService().GetInternalUserByIdAsync(userId, CancellationToken.None);
+
+        user.Id.Should().Be(Guid.Empty);
+        user.IsProfileEditor.Should().BeFalse();
+        user.IsPolicyProfileUser.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ResolveInternalUserAsync_LinksAndReturnsUser_WhenMatchedByUserName()
     {
         var existing = ExistingInternalUser(ssoUserIdInt: null);

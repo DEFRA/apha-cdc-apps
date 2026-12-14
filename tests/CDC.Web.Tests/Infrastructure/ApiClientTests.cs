@@ -549,6 +549,40 @@ public class ApiClientTests
         Assert.Equal($"/api/users/internal/{ssoUserIdInt}", handler.LastRequestUri!.AbsolutePath);
     }
 
+    [Fact]
+    public async Task GetInternalUserByIdAsync_GetsTheUserByUserId_AndReturnsTheCurrentRecord()
+    {
+        const string json = """
+            {
+              "id": "6d0b9f0e-6d0f-4a1a-9a1e-2b1f2c3d4e5f",
+              "fullName": "",
+              "isProfileEditor": true,
+              "isPolicyProfileUser": false
+            }
+            """;
+        var userId = Guid.NewGuid();
+        var handler = new RecordingHttpMessageHandler(HttpStatusCode.OK, json);
+        var client = CreateClient(handler);
+
+        var result = await client.GetInternalUserByIdAsync(userId);
+
+        Assert.Equal(ResolveInternalUserOutcome.Success, result.Outcome);
+        Assert.True(result.User!.IsProfileEditor);
+        Assert.Equal(HttpMethod.Get, handler.LastRequestMethod);
+        Assert.Equal($"/api/users/internal/by-id/{userId}", handler.LastRequestUri!.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task GetInternalUserByIdAsync_ReturnsError_WhenTheCallFails()
+    {
+        var client = CreateClient(new RecordingHttpMessageHandler(HttpStatusCode.InternalServerError, string.Empty));
+
+        var result = await client.GetInternalUserByIdAsync(Guid.NewGuid());
+
+        Assert.Equal(ResolveInternalUserOutcome.Error, result.Outcome);
+        Assert.Null(result.User);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.NotFound, "{}")]
     [InlineData(HttpStatusCode.InternalServerError, "")]
