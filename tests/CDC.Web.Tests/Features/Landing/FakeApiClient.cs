@@ -142,6 +142,9 @@ internal sealed class FakeApiClient( // NOSONAR
     public Task<ResolveInternalUserResult> GetInternalUserAsync(Guid ssoUserIdInt, CancellationToken cancellationToken = default) =>
         Task.FromResult(new ResolveInternalUserResult(ResolveInternalUserOutcome.Error, null));
 
+    public Task<ResolveInternalUserResult> GetInternalUserByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ResolveInternalUserResult(ResolveInternalUserOutcome.Error, null));
+
     public Task<UserLookupResult> LookUpUserByEmailAsync(UserLookupKind kind, string emailAddress, CancellationToken cancellationToken = default) =>
         Task.FromResult(new UserLookupResult(UserLookupOutcome.Error, null));
 

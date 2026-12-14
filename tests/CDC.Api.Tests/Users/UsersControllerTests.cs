@@ -60,6 +60,27 @@ public class UsersControllerTests
     }
 
     [Fact]
+    public async Task GetInternalUserById_ReturnsOk_WithTheCurrentRecord()
+    {
+        var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var dto = new InternalUserDto
+        {
+            Id = userId,
+            FullName = string.Empty,
+            IsProfileEditor = true,
+            IsPolicyProfileUser = false
+        };
+
+        mediator
+            .Setup(sender => sender.Send(new GetInternalUserByIdQuery { UserId = userId }, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(dto));
+
+        var response = await CreateController().GetInternalUserById(userId, CancellationToken.None);
+
+        response.Result.Should().BeOfType<OkObjectResult>().Subject.Value.Should().BeSameAs(dto);
+    }
+
+    [Fact]
     public async Task ResolveExternalUser_ReturnsOk_OnSuccess()
     {
         var dto = new ResolvedExternalUserDto

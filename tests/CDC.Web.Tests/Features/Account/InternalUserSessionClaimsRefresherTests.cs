@@ -57,6 +57,88 @@ public class InternalUserSessionClaimsRefresherTests
     private static string? Claim(ClaimsPrincipal principal, string type) => principal.FindFirst(type)?.Value;
 
     [Fact]
+    public async Task RefreshAsync_RevokesTheRoleOfALoadTestingSession_ByTheUserIdItWasSignedInWith()
+    {
+        var principal = CreateLoadTestingPrincipal(isProfileEditor: true, isPolicyProfileUser: true);
+        var api = new FakeApiClient { GetInternalUserById = _ => Found(UserId, isProfileEditor: false, isPolicyProfileUser: true, fullName: string.Empty) };
+        var refresher = new InternalUserSessionClaimsRefresher(api, NullLogger<InternalUserSessionClaimsRefresher>.Instance);
+
+        var changed = await refresher.RefreshAsync(principal, CancellationToken.None);
+
+        Assert.True(changed);
+        Assert.Equal("False", Claim(principal, ExternalUserClaimTypes.IsProfileEditor));
+        Assert.Equal("True", Claim(principal, ExternalUserClaimTypes.IsPolicyProfileUser));
+        Assert.Equal("Jane Internal", Claim(principal, ExternalUserClaimTypes.FullName));
+        Assert.Equal(UserId, Assert.Single(api.InternalUserByIdLookups));
+        Assert.Empty(api.InternalUserLookups);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_GrantsTheRoleToALoadTestingSession()
+    {
+        var principal = CreateLoadTestingPrincipal(isProfileEditor: false, isPolicyProfileUser: false);
+        var api = new FakeApiClient { GetInternalUserById = _ => Found(UserId, isProfileEditor: true, isPolicyProfileUser: false, fullName: string.Empty) };
+        var refresher = new InternalUserSessionClaimsRefresher(api, NullLogger<InternalUserSessionClaimsRefresher>.Instance);
+
+        var changed = await refresher.RefreshAsync(principal, CancellationToken.None);
+
+        Assert.True(changed);
+        Assert.Equal("True", Claim(principal, ExternalUserClaimTypes.IsProfileEditor));
+    }
+
+    [Fact]
+    public async Task RefreshAsync_DowngradesALoadTestingSessionToLimitedAccess_WhenTheRowHasBeenDeleted_AndThenStopsLookingIt_Up()
+    {
+        var principal = CreateLoadTestingPrincipal(isProfileEditor: true, isPolicyProfileUser: false);
+        var api = new FakeApiClient { GetInternalUserById = _ => Found(Guid.Empty, isProfileEditor: false, isPolicyProfileUser: false, fullName: string.Empty) };
+        var refresher = new InternalUserSessionClaimsRefresher(api, NullLogger<InternalUserSessionClaimsRefresher>.Instance);
+
+        Assert.True(await refresher.RefreshAsync(principal, CancellationToken.None));
+        Assert.Equal(Guid.Empty.ToString(), Claim(principal, ExternalUserClaimTypes.InternalUserId));
+        Assert.Equal("False", Claim(principal, ExternalUserClaimTypes.IsProfileEditor));
+
+        // The empty id names nobody, so there is nothing more to look up.
+        Assert.False(await refresher.RefreshAsync(principal, CancellationToken.None));
+        Assert.Single(api.InternalUserByIdLookups);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_LeavesALoadTestingSessionAlone_WhenTheApiCannotBeRead()
+    {
+        var principal = CreateLoadTestingPrincipal(isProfileEditor: true, isPolicyProfileUser: false);
+        var api = new FakeApiClient();
+        var refresher = new InternalUserSessionClaimsRefresher(api, NullLogger<InternalUserSessionClaimsRefresher>.Instance);
+
+        var changed = await refresher.RefreshAsync(principal, CancellationToken.None);
+
+        Assert.False(changed);
+        Assert.Equal("True", Claim(principal, ExternalUserClaimTypes.IsProfileEditor));
+    }
+
+    // Only a session LoadTesting created may be looked up by user id: a real Entra ID session without an object id is left alone.
+    [Fact]
+    public async Task RefreshAsync_DoesNotLookUpByUserId_WhenTheSessionIsNotALoadTestingOne()
+    {
+        var principal = CreatePrincipal(oid: null, isProfileEditor: true);
+        var api = new FakeApiClient();
+        var refresher = new InternalUserSessionClaimsRefresher(api, NullLogger<InternalUserSessionClaimsRefresher>.Instance);
+
+        var changed = await refresher.RefreshAsync(principal, CancellationToken.None);
+
+        Assert.False(changed);
+        Assert.Empty(api.InternalUserByIdLookups);
+        Assert.Empty(api.InternalUserLookups);
+    }
+
+    private static ClaimsPrincipal CreateLoadTestingPrincipal(bool isProfileEditor, bool isPolicyProfileUser)
+    {
+        var principal = CreatePrincipal(oid: null, isProfileEditor: isProfileEditor, isPolicyProfileUser: isPolicyProfileUser);
+        ((ClaimsIdentity)principal.Identity!).AddClaim(new Claim("loadTestSession", bool.TrueString));
+
+        return principal;
+    }
+
+    [Fact]
     public async Task RefreshAsync_RevokesTheRole_WhenTheRowNoLongerGrantsIt()
     {
         var principal = CreatePrincipal(isProfileEditor: true);
