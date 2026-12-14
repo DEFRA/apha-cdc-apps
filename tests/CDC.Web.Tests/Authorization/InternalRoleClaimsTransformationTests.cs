@@ -56,6 +56,70 @@ public class InternalRoleClaimsTransformationTests
     }
 
     [Fact]
+    public async Task TransformAsync_TakesTheRoleOffAgain_WhenTheClaimSaysItWasRevoked()
+    {
+        var principal = CreatePrincipal(
+            (ExternalUserClaimTypes.IsProfileEditor, "False"),
+            (ExternalUserClaimTypes.IsPolicyProfileUser, "False"),
+            (ClaimTypes.Role, AuthorizationRoles.ProfileEditor),
+            (ClaimTypes.Role, AuthorizationRoles.PolicyProfileUser));
+
+        var result = await Transformation.TransformAsync(principal);
+
+        Assert.False(result.IsInRole(AuthorizationRoles.ProfileEditor));
+        Assert.False(result.IsInRole(AuthorizationRoles.PolicyProfileUser));
+    }
+
+    [Fact]
+    public async Task TransformAsync_RevokesOnlyTheRoleThatWasRevoked_AndKeepsOtherRoleClaims()
+    {
+        var principal = CreatePrincipal(
+            (ExternalUserClaimTypes.IsProfileEditor, "False"),
+            (ExternalUserClaimTypes.IsPolicyProfileUser, "True"),
+            (ClaimTypes.Role, AuthorizationRoles.ProfileEditor),
+            (ClaimTypes.Role, AuthorizationRoles.PolicyProfileUser),
+            (ClaimTypes.Role, AuthorizationRoles.UserManagementSystem));
+
+        var result = await Transformation.TransformAsync(principal);
+
+        Assert.False(result.IsInRole(AuthorizationRoles.ProfileEditor));
+        Assert.True(result.IsInRole(AuthorizationRoles.PolicyProfileUser));
+        Assert.True(result.IsInRole(AuthorizationRoles.UserManagementSystem));
+    }
+
+    [Fact]
+    public async Task TransformAsync_FollowsAChangeOfPermissionsBetweenRequests_InBothDirections()
+    {
+        var principal = CreatePrincipal((ExternalUserClaimTypes.IsProfileEditor, "True"));
+        var identity = (ClaimsIdentity)principal.Identity!;
+
+        await Transformation.TransformAsync(principal);
+        Assert.True(principal.IsInRole(AuthorizationRoles.ProfileEditor));
+
+        identity.RemoveClaim(identity.FindFirst(ExternalUserClaimTypes.IsProfileEditor));
+        identity.AddClaim(new Claim(ExternalUserClaimTypes.IsProfileEditor, "False"));
+        await Transformation.TransformAsync(principal);
+        Assert.False(principal.IsInRole(AuthorizationRoles.ProfileEditor));
+
+        identity.RemoveClaim(identity.FindFirst(ExternalUserClaimTypes.IsProfileEditor));
+        identity.AddClaim(new Claim(ExternalUserClaimTypes.IsProfileEditor, "True"));
+        await Transformation.TransformAsync(principal);
+        Assert.Single(principal.FindAll(ClaimTypes.Role), claim => claim.Value == AuthorizationRoles.ProfileEditor);
+    }
+
+    // A principal that never had the permission claims, such as a service account, keeps whatever roles it has.
+    [Fact]
+    public async Task TransformAsync_LeavesARoleAlone_WhenThereIsNoPermissionClaimAtAll()
+    {
+        var principal = CreatePrincipal((ClaimTypes.Role, AuthorizationRoles.UserManagementSystem), (ClaimTypes.Role, AuthorizationRoles.ProfileEditor));
+
+        var result = await Transformation.TransformAsync(principal);
+
+        Assert.True(result.IsInRole(AuthorizationRoles.UserManagementSystem));
+        Assert.True(result.IsInRole(AuthorizationRoles.ProfileEditor));
+    }
+
+    [Fact]
     public async Task TransformAsync_IsANoOp_ForAnUnauthenticatedPrincipal()
     {
         var identity = new ClaimsIdentity();
