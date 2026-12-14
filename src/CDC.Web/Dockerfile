@@ -54,7 +54,11 @@ RUN apt-get update \
 COPY --from=build /app/publish .
 
 # The app writes an error-only log file under its content root at startup; the non-root user needs to own that folder.
-RUN mkdir -p /app/Logs && chown "${APP_UID}:${APP_UID}" /app/Logs
+# Playwright's Node.js driver (in .playwright) is run by the app user, so it must be readable and executable by it.
+RUN mkdir -p /app/Logs \
+    && chown "${APP_UID}:${APP_UID}" /app/Logs \
+    && chmod -R a+rX /app/.playwright \
+    && ls -ld /app /app/.playwright /app/.playwright/node/linux-x64 /app/.playwright/node/linux-x64/node
 
 USER $APP_UID
 
