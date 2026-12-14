@@ -15,6 +15,10 @@ public class ProfileQuestionHelpModel(
     IProfileQuestionsApiService questionsApiService,
     ILogger<ProfileQuestionHelpModel> logger) : PageModel
 {
+    /// <summary>Gets or sets a value indicating whether to show a whole page, for the pop-up window, rather than the fragment the dialog loads.</summary>
+    [BindProperty(SupportsGet = true)]
+    public bool Standalone { get; set; }
+
     /// <summary>Gets the question's name, which may hold italic markup.</summary>
     public string QuestionName { get; private set; } = string.Empty;
 

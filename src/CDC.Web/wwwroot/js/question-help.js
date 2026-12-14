@@ -1,24 +1,50 @@
 (function () {
     "use strict";
 
-    // The help icon of a question on the Questions tab opens that question's user guidance in a dialog, as the legacy page opened
-    // ProfileQuestionHelp.aspx in a pop-up window. The guidance is a fragment the server has already made safe to show, loaded when
-    // the icon is used rather than sent with every question.
+    // The help icon of a question on the Questions tab opens that question's user guidance in a pop-up window, as the legacy page opened
+    // ProfileQuestionHelp.aspx (600 by 500, centred, reused by every icon). It is a window of its own so the question stays usable beside
+    // it, and it can be moved, minimised or left open. Only when the browser blocks the window does the guidance appear in a dialog instead.
+    // The dialog's guidance is a fragment the server has already made safe to show, loaded when the icon is used rather than sent with
+    // every question.
     var dialog = document.getElementById("user-guidance-dialog");
     if (!dialog || typeof dialog.showModal !== "function") {
         return;
     }
 
+    var WINDOW_NAME = "helpPopup";
+    var WINDOW_WIDTH = 600;
+    var WINDOW_HEIGHT = 500;
     var content = dialog.querySelector("[data-user-guidance-content]");
     var failure = dialog.querySelector("[data-user-guidance-error]");
     var requests = 0;
 
     document.addEventListener("click", function (event) {
         var trigger = event.target instanceof Element ? event.target.closest("[data-question-help]") : null;
-        if (trigger) {
+        if (trigger && !openWindow(trigger.dataset.questionHelp)) {
             load(trigger.dataset.questionHelp);
         }
     });
+
+    // Returns false when the browser refused to open the window.
+    function openWindow(questionId) {
+        var url = new URL(dialog.dataset.helpUrl, window.location.href);
+        url.searchParams.set("profileQuestionId", questionId);
+        url.searchParams.set("standalone", "true");
+
+        var left = Math.max(0, Math.round((window.screen.width - WINDOW_WIDTH) / 2));
+        var top = Math.max(0, Math.round((window.screen.height - WINDOW_HEIGHT) / 2) - 100);
+        var features = "popup=yes,resizable=yes,scrollbars=yes,width=" + WINDOW_WIDTH + ",height=" + WINDOW_HEIGHT +
+            ",left=" + left + ",top=" + top;
+        var help = window.open(url.href, WINDOW_NAME, features);
+
+        if (!help) {
+            return false;
+        }
+
+        help.focus();
+
+        return true;
+    }
 
     function load(questionId) {
         // A slow answer to an earlier click must not replace the guidance of a later one.
