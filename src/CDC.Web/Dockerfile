@@ -44,7 +44,9 @@ RUN update-ca-certificates
 # layout would differ from the Windows output. libatomic1 is needed by the driver's bundled Node.js,
 # which has to run before `--with-deps` can install anything.
 COPY --from=build ["/app/publish/.playwright", "/tmp/playwright-driver/"]
+# apt-get upgrade picks up OS security fixes that the base image has not been rebuilt with yet (the Trivy scan fails the build on fixable High findings).
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends fontconfig fonts-liberation libatomic1 \
     && /tmp/playwright-driver/node/linux-x64/node /tmp/playwright-driver/package/cli.js install --with-deps chromium \
     && chmod -R a+rX "${PLAYWRIGHT_BROWSERS_PATH}" \
