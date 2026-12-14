@@ -33,8 +33,8 @@ public sealed class InternalRoleClaimsTransformation : IClaimsTransformation
             }
             else
             {
-                AddRoleOnce(identity, ExternalUserClaimTypes.IsProfileEditor, AuthorizationRoles.ProfileEditor);
-                AddRoleOnce(identity, ExternalUserClaimTypes.IsPolicyProfileUser, AuthorizationRoles.PolicyProfileUser);
+                SyncRole(identity, ExternalUserClaimTypes.IsProfileEditor, AuthorizationRoles.ProfileEditor);
+                SyncRole(identity, ExternalUserClaimTypes.IsPolicyProfileUser, AuthorizationRoles.PolicyProfileUser);
             }
         }
 
@@ -52,16 +52,30 @@ public sealed class InternalRoleClaimsTransformation : IClaimsTransformation
         }
     }
 
-    // Runs on every request for the lifetime of the cookie session, so it must not add a
-    // duplicate role claim each time.
-    private static void AddRoleOnce(ClaimsIdentity identity, string permissionClaimType, string roleName)
+    // Runs on every request for the lifetime of the cookie session, so it must not add a duplicate role claim each time. The role
+    // claims it added are stored in the session cookie, so a role that has since been revoked has to be taken off again here,
+    // or the menu and every policy would go on allowing what CDC.Api now refuses. A principal with no permission claim at all is left
+    // exactly as it is.
+    private static void SyncRole(ClaimsIdentity identity, string permissionClaimType, string roleName)
     {
-        if (identity.HasClaim(claim => claim.Type == ClaimTypes.Role && claim.Value == roleName))
+        if (!bool.TryParse(identity.FindFirst(permissionClaimType)?.Value, out var isGranted))
         {
             return;
         }
 
-        if (bool.TryParse(identity.FindFirst(permissionClaimType)?.Value, out var isGranted) && isGranted)
+        var existing = identity.FindAll(claim => claim.Type == ClaimTypes.Role && claim.Value == roleName).ToList();
+
+        if (!isGranted)
+        {
+            foreach (var roleClaim in existing)
+            {
+                identity.RemoveClaim(roleClaim);
+            }
+
+            return;
+        }
+
+        if (existing.Count == 0)
         {
             identity.AddClaim(new Claim(ClaimTypes.Role, roleName));
         }
