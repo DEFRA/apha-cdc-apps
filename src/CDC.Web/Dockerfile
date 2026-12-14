@@ -41,10 +41,11 @@ RUN update-ca-certificates
 # never downloads anything at runtime. The driver is copied on its own so this layer is only rebuilt
 # when the Playwright version changes, not on every application change.
 # fonts-liberation is metric-compatible with Arial, which the report CSS asks for; without it the PDF
-# layout would differ from the Windows output.
+# layout would differ from the Windows output. libatomic1 is needed by the driver's bundled Node.js,
+# which has to run before `--with-deps` can install anything.
 COPY --from=build ["/app/publish/.playwright", "/tmp/playwright-driver/"]
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fontconfig fonts-liberation \
+    && apt-get install -y --no-install-recommends fontconfig fonts-liberation libatomic1 \
     && /tmp/playwright-driver/node/linux-x64/node /tmp/playwright-driver/package/cli.js install --with-deps chromium \
     && chmod -R a+rX "${PLAYWRIGHT_BROWSERS_PATH}" \
     && fc-match Arial | grep -q "Liberation Sans" \
