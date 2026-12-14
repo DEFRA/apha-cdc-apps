@@ -1,42 +1,67 @@
 name: Verify FortiGate CA chain is trusted in image
 description: >
-  Runs the built Windows container and checks that the FortiGate root and issuing CA certificates are
-  installed in its certificate stores and that the chain validates.
- 
+  Reads the CA bundle that update-ca-certificates built inside the Linux image and checks that the FortiGate
+  root and issuing CA certificates are in it and that the issuing CA validates against the bundle.
+
 inputs:
   image:
     description: Local image reference to check, for example cdc-api:<sha>
     required: true
   root-thumbprint:
-    description: Thumbprint of the root CA certificate, from install-fortigate-ca
+    description: SHA-1 thumbprint of the root CA certificate, from install-fortigate-ca
     required: true
   subca-thumbprint:
-    description: Thumbprint of the issuing CA certificate, from install-fortigate-ca
+    description: SHA-1 thumbprint of the issuing CA certificate, from install-fortigate-ca
     required: true
- 
+
 runs:
   using: composite
   steps:
     - name: Verify FortiGate CA chain is trusted in image
-      shell: pwsh
+      shell: bash
       env:
         IMAGE: ${{ inputs.image }}
         ROOT_THUMBPRINT: ${{ inputs.root-thumbprint }}
         SUBCA_THUMBPRINT: ${{ inputs.subca-thumbprint }}
       run: |
-        $ErrorActionPreference = "Stop"
-        $image = $env:IMAGE
-        $check = @'
-        $root = Get-ChildItem Cert:\LocalMachine\Root | Where-Object Thumbprint -eq $env:ROOT_THUMBPRINT
-        if (-not $root) { 'Root CA is missing from the Root store.'; exit 1 }
-        $sub = Get-ChildItem Cert:\LocalMachine\CA | Where-Object Thumbprint -eq $env:SUBCA_THUMBPRINT
-        if (-not $sub) { 'Subordinate CA is missing from the CA store.'; exit 1 }
-        $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
-        $chain.ChainPolicy.RevocationMode = 'NoCheck'
-        if (-not $chain.Build($sub)) { 'Chain does not validate: ' + (($chain.ChainStatus | ForEach-Object { $_.Status }) -join ','); exit 1 }
-        'OK'
-        '@
-        $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($check))
-        $output = docker run --rm -e "ROOT_THUMBPRINT=$env:ROOT_THUMBPRINT" -e "SUBCA_THUMBPRINT=$env:SUBCA_THUMBPRINT" --entrypoint powershell $image -NoProfile -EncodedCommand $encoded
-        if ($LASTEXITCODE -ne 0) { throw "FortiGate CA chain check failed in ${image}: $($output | Out-String)" }
-        Write-Host "FortiGate CA chain validates in $image."
+        set -euo pipefail
+
+        WORK_DIR="$(mktemp -d)"
+        trap 'rm -rf "${WORK_DIR}"' EXIT
+
+        # The bundle is what .NET (through OpenSSL) reads on Linux. Only the image's own files are
+        # read, so this needs neither openssl nor a shell in the image.
+        docker run --rm --entrypoint cat "${IMAGE}" /etc/ssl/certs/ca-certificates.crt > "${WORK_DIR}/bundle.pem"
+        [[ -s "${WORK_DIR}/bundle.pem" ]] || { echo "::error::${IMAGE} has an empty CA bundle."; exit 1; }
+
+        csplit --silent --elide-empty-files --prefix "${WORK_DIR}/cert-" --suffix-format '%04d.pem' \
+          "${WORK_DIR}/bundle.pem" '/-----BEGIN CERTIFICATE-----/' '{*}'
+
+        find_cert() {
+          local expected="${1^^}" file fingerprint
+          for file in "${WORK_DIR}"/cert-*.pem; do
+            fingerprint="$(openssl x509 -in "${file}" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d ':')"
+            if [[ "${fingerprint^^}" == "${expected}" ]]; then
+              echo "${file}"
+              return 0
+            fi
+          done
+          return 1
+        }
+
+        find_cert "${ROOT_THUMBPRINT}" > /dev/null || {
+          echo "::error::The FortiGate root CA (${ROOT_THUMBPRINT}) is missing from the CA bundle in ${IMAGE}."
+          exit 1
+        }
+        SUBCA_FILE="$(find_cert "${SUBCA_THUMBPRINT}")" || {
+          echo "::error::The FortiGate issuing CA (${SUBCA_THUMBPRINT}) is missing from the CA bundle in ${IMAGE}."
+          exit 1
+        }
+
+        # Validates the issuing CA's signature and dates against the bundle's trust anchors.
+        openssl verify -CAfile "${WORK_DIR}/bundle.pem" "${SUBCA_FILE}" || {
+          echo "::error::The FortiGate CA chain does not validate in ${IMAGE}."
+          exit 1
+        }
+
+        echo "FortiGate CA chain validates in ${IMAGE}."
