@@ -33,6 +33,27 @@ IMAGE_DIGEST="$(aws ecr describe-images \
  
 DIGEST_HEX="${IMAGE_DIGEST#sha256:}"
 DIGEST_SUFFIX="${DIGEST_HEX: -8}"
+
+# A single image manifest is required for Amazon Inspector enhanced scanning; an OCI image index (for
+# example one carrying provenance or SBOM attestations) is reported as UnsupportedImageError. Checked
+# before the release tag is created so a bad image never gets one.
+MANIFEST_MEDIA_TYPE="$(aws ecr batch-get-image \
+  --registry-id "${EXPECTED_AWS_ACCOUNT_ID}" \
+  --repository-name "${ECR_REPOSITORY}" \
+  --image-ids imageDigest="${IMAGE_DIGEST}" \
+  --query 'images[0].imageManifestMediaType' \
+  --output text 2>/dev/null || true)"
+echo "Pushed manifest media type: ${MANIFEST_MEDIA_TYPE:-unknown}"
+
+case "${MANIFEST_MEDIA_TYPE}" in
+  *image.index* | *manifest.list*)
+    echo "::error::${CANDIDATE_URI} is an image index (${MANIFEST_MEDIA_TYPE}), not a single image manifest. Build with --provenance=false --sbom=false." >&2
+    exit 1
+    ;;
+  "" | None)
+    echo "::warning::Could not read the manifest media type from ECR (is ecr:BatchGetImage allowed for the publishing role?)."
+    ;;
+esac
 RELEASE_TAG="v${RELEASE_VERSION}-${DIGEST_SUFFIX}"
 RELEASE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${RELEASE_TAG}"
  
