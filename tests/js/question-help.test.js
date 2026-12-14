@@ -7,6 +7,7 @@ let dialog;
 let content;
 let failure;
 let opened;
+let windowOpen;
 
 function answer({ ok = true, redirected = false, body = '' } = {}) {
   return Promise.resolve({ ok, redirected, text: () => Promise.resolve(body) });
@@ -53,9 +54,57 @@ beforeEach(() => {
   dialog.removeAttribute('open');
   content.replaceChildren();
   failure.hidden = true;
+  // By default the browser blocks the pop-up window, so the guidance falls back to the dialog.
+  windowOpen = vi.fn(() => null);
+  window.open = windowOpen;
 });
 
-describe('question-help', () => {
+describe('question-help in a pop-up window', () => {
+  it('opens the guidance of the question in a pop-up window, and not in the dialog', async () => {
+    const popup = { focus: vi.fn() };
+    windowOpen.mockReturnValue(popup);
+    const fetchMock = stubFetch(() => answer());
+
+    document.getElementById('help').click();
+    await settle();
+
+    expect(windowOpen).toHaveBeenCalledTimes(1);
+    const [address, name, features] = windowOpen.mock.calls[0];
+    const url = new URL(address);
+    expect(url.pathname).toBe('/SurveillanceProfiles/ProfileQuestionHelp');
+    expect(url.searchParams.get('profileQuestionId')).toBe(questionId);
+    expect(url.searchParams.get('standalone')).toBe('true');
+    expect(name).toBe('helpPopup');
+    expect(features).toContain('width=600');
+    expect(features).toContain('height=500');
+    expect(features).toContain('resizable=yes');
+    expect(features).toContain('scrollbars=yes');
+    expect(popup.focus).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(opened).toEqual([]);
+  });
+
+  it('uses the same window for the next question, so a second one is not opened', async () => {
+    windowOpen.mockReturnValue({ focus: vi.fn() });
+
+    document.getElementById('help').click();
+    document.getElementById('other-help').click();
+    await settle();
+
+    expect(windowOpen).toHaveBeenCalledTimes(2);
+    expect(windowOpen.mock.calls[0][1]).toBe('helpPopup');
+    expect(windowOpen.mock.calls[1][1]).toBe('helpPopup');
+    expect(new URL(windowOpen.mock.calls[1][0]).searchParams.get('profileQuestionId')).toBe(otherQuestionId);
+  });
+
+  it('does not open a window for a click anywhere else', () => {
+    document.getElementById('elsewhere').click();
+
+    expect(windowOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe('question-help when the browser blocks the pop-up window', () => {
   it('opens the dialog with the guidance of the question whose help icon was used', async () => {
     const fetchMock = stubFetch(() => answer({ body: '<h3 class="govuk-heading-s">Is it endemic?</h3><div class="govuk-body"><p>Say yes.</p></div>' }));
 
