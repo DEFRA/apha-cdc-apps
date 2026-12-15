@@ -18,6 +18,15 @@ public class EditSpeciesModelTests
     private static readonly Guid MovementsSectionId = Guid.NewGuid();
     private static readonly Guid QuestionId = Guid.NewGuid();
 
+    private static readonly string[] ExpectedMandatoryMessages =
+    [
+        "Select trade routes for question 2.3",
+        "Select importance of export trade for question 2.3",
+        "Select is it easy? for question 2.3",
+        "Enter comments for question 2.3",
+        "Enter notes for question 2.3"
+    ];
+
     private sealed class StubAuthorizationService(bool succeed) : IAuthorizationService
     {
         public Task<AuthorizationResult> AuthorizeAsync(ClaimsPrincipal user, object? resource, IEnumerable<IAuthorizationRequirement> requirements) =>
@@ -523,5 +532,145 @@ public class EditSpeciesModelTests
 
         Assert.IsType<PageResult>(result);
         Assert.Equal("Another user has changed this species since it was opened. Reload and try again.", pageModel.SaveErrorMessage);
+    }
+
+    private static SpeciesFieldMetadataDto QuestionField(string name, string dataType, bool mandatory, Guid? referenceTableId = null) => new()
+    {
+        Id = Guid.NewGuid(),
+        QuestionId = QuestionId,
+        Name = name,
+        FieldNumber = 1,
+        DataTypeName = dataType,
+        IsMandatory = mandatory,
+        ReferenceTableId = referenceTableId ?? Guid.Empty
+    };
+
+    private static SpeciesMetadataDto MetadataWithFields(params SpeciesFieldMetadataDto[] fields) => new()
+    {
+        Sections =
+        [
+            new SpeciesSectionMetadataDto
+            {
+                Id = MovementsSectionId,
+                Name = "Movements",
+                SectionNumber = 2,
+                Questions =
+                [
+                    new SpeciesQuestionMetadataDto
+                    {
+                        Id = QuestionId,
+                        SectionId = MovementsSectionId,
+                        Name = "Movements",
+                        QuestionNumber = 3,
+                        Fields = fields
+                    }
+                ]
+            }
+        ]
+    };
+
+    private static async Task<(EditSpeciesModel PageModel, FakeSpeciesApiService Api, IActionResult Result)> PostSaveAsync(
+        SpeciesMetadataDto metadata,
+        Dictionary<string, StringValues> formValues,
+        IReadOnlyDictionary<Guid, IReadOnlyList<ReferenceValueDto>>? referenceValuesByTable = null)
+    {
+        var api = new FakeSpeciesApiService(
+            speciesAnswerData: AnswerData(),
+            speciesMetadata: metadata,
+            referenceValuesByTable: referenceValuesByTable,
+            updateAnswerDataResult: new UpdateSpeciesAnswerDataResult { Outcome = SpeciesUpdateOutcome.Success });
+        var pageModel = CreatePageModel(speciesApiService: api, section: "movements", formValues: formValues);
+        pageModel.LastUpdatedBase64 = Convert.ToBase64String([1, 2, 3]);
+
+        var result = await pageModel.OnPostSaveAsync(CancellationToken.None);
+
+        return (pageModel, api, result);
+    }
+
+    [Fact]
+    public async Task OnPostSaveAsync_RefusesToSave_WhenMandatoryFieldsOfEveryKindAreEmpty()
+    {
+        var referenceTableId = Guid.NewGuid();
+        var multiValue = QuestionField("Trade routes", "MultiValueList", true, referenceTableId);
+        var list = QuestionField("Importance of export trade", "List", true, referenceTableId);
+        var boolean = QuestionField("Is it easy?", "Boolean", true);
+        var longText = QuestionField("Comments", "Long Text", true);
+        var text = QuestionField("Notes", "Text", true);
+        var formValues = new Dictionary<string, StringValues> { [$"field_{longText.Id}"] = "<p></p>" };
+        var references = new Dictionary<Guid, IReadOnlyList<ReferenceValueDto>>
+        {
+            [referenceTableId] = [new ReferenceValueDto { Id = Guid.NewGuid(), Value = "Option" }]
+        };
+
+        var (pageModel, api, result) = await PostSaveAsync(MetadataWithFields(multiValue, list, boolean, longText, text), formValues, references);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Null(api.LastUpdateAnswerDataRequest);
+        Assert.Equal(ExpectedMandatoryMessages, pageModel.ValidationErrors.Select(error => error.Message));
+        Assert.Equal($"#field_{multiValue.Id}-0", pageModel.ValidationErrors[0].Href);
+        Assert.Equal($"#field_{list.Id}", pageModel.ValidationErrors[1].Href);
+        var question = Assert.Single(pageModel.EditableQuestions);
+        Assert.True(question.HasError);
+        Assert.All(question.Fields, field => Assert.NotNull(field.ErrorMessage));
+    }
+
+    [Fact]
+    public async Task OnPostSaveAsync_KeepsThePostedValues_WhenValidationRefusesTheSave()
+    {
+        var referenceTableId = Guid.NewGuid();
+        var firstOption = new ReferenceValueDto { Id = Guid.NewGuid(), Value = "First" };
+        var secondOption = new ReferenceValueDto { Id = Guid.NewGuid(), Value = "Second" };
+        var list = QuestionField("Importance", "List", false, referenceTableId);
+        var boolean = QuestionField("Is it easy?", "Boolean", false);
+        var optionalText = QuestionField("Optional notes", "Text", false);
+        var mandatoryText = QuestionField("Notes", "Text", true);
+        var formValues = new Dictionary<string, StringValues>
+        {
+            [$"field_{list.Id}"] = secondOption.Id.ToString(),
+            [$"field_{boolean.Id}"] = "false",
+            [$"field_{optionalText.Id}"] = "Typed text"
+        };
+        var references = new Dictionary<Guid, IReadOnlyList<ReferenceValueDto>> { [referenceTableId] = [firstOption, secondOption] };
+
+        var (pageModel, api, _) = await PostSaveAsync(MetadataWithFields(list, boolean, optionalText, mandatoryText), formValues, references);
+
+        Assert.Null(api.LastUpdateAnswerDataRequest);
+        var fields = Assert.Single(pageModel.EditableQuestions).Fields;
+        Assert.False(fields[0].Options[0].IsChecked);
+        Assert.True(fields[0].Options[1].IsChecked);
+        Assert.False(fields[1].BooleanValue);
+        Assert.Equal("Typed text", fields[2].TextValue);
+        Assert.Null(fields[0].ErrorMessage);
+        Assert.NotNull(fields[3].ErrorMessage);
+    }
+
+    [Fact]
+    public async Task OnPostSaveAsync_Saves_WhenEveryMandatoryFieldIsAnswered_AndBooleanNoCounts()
+    {
+        var boolean = QuestionField("Is it easy?", "Boolean", true);
+        var longText = QuestionField("Comments", "Long Text", true);
+        var formValues = new Dictionary<string, StringValues>
+        {
+            [$"field_{boolean.Id}"] = "false",
+            [$"field_{longText.Id}"] = "<p>Some comments</p>"
+        };
+
+        var (pageModel, api, result) = await PostSaveAsync(MetadataWithFields(boolean, longText), formValues);
+
+        Assert.IsType<RedirectToPageResult>(result);
+        Assert.NotNull(api.LastUpdateAnswerDataRequest);
+        Assert.Empty(pageModel.ValidationErrors);
+    }
+
+    [Fact]
+    public async Task OnPostSaveAsync_Saves_WhenOnlyOptionalFieldsAreEmpty()
+    {
+        var optional = QuestionField("Optional notes", "Text", false);
+
+        var (pageModel, api, result) = await PostSaveAsync(MetadataWithFields(optional), []);
+
+        Assert.IsType<RedirectToPageResult>(result);
+        Assert.NotNull(api.LastUpdateAnswerDataRequest);
+        Assert.Empty(pageModel.ValidationErrors);
     }
 }

@@ -172,6 +172,11 @@
         fillEditor(editor, textarea.value);
         textarea.hidden = true;
         textarea.parentNode.insertBefore(editor, textarea);
+
+        // The textarea is now hidden, so an error summary link to it could not scroll to or focus anything.
+        document.querySelectorAll('.govuk-error-summary a[href="#' + textarea.id + '"]').forEach(function (link) {
+            link.setAttribute('href', '#' + editor.id);
+        });
         return editor;
     }
 

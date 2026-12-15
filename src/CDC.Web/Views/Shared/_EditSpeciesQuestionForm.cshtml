@@ -25,7 +25,7 @@ else
             @foreach (var question in Model.EditableQuestions)
             {
                 var anchor = question.Number.Replace(".", "-");
-                <div class="govuk-accordion__section" id="question-@anchor">
+                <div class="govuk-accordion__section@(question.HasError ? " govuk-accordion__section--expanded" : null)" id="question-@anchor">
                     <div class="govuk-accordion__section-header">
                         <h3 class="govuk-accordion__section-heading">
                             <span class="govuk-accordion__section-button" id="edit-species-accordion-heading-@anchor">
@@ -37,11 +37,19 @@ else
                         @foreach (var field in question.Fields)
                         {
                             var fieldName = $"field_{field.FieldId}";
+                            var hasError = field.ErrorMessage is not null;
+                            var errorId = $"{fieldName}-error";
+                            var groupClass = hasError ? "govuk-form-group govuk-form-group--error" : "govuk-form-group";
 
                             if (string.Equals(field.DataTypeName, "MultiValueList", StringComparison.OrdinalIgnoreCase))
                             {
-                                <fieldset class="govuk-fieldset">
+                                <div class="@(hasError ? groupClass : null)">
+                                <fieldset class="govuk-fieldset" aria-describedby="@(hasError ? errorId : null)">
                                     <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">@field.Label</legend>
+                                    @if (hasError)
+                                    {
+                                        <p id="@errorId" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> @field.ErrorMessage</p>
+                                    }
                                     <div class="govuk-checkboxes govuk-checkboxes--small app-checkboxes--columns" data-module="govuk-checkboxes">
                                         @for (var optionIndex = 0; optionIndex < field.Options.Count; optionIndex++)
                                         {
@@ -54,13 +62,18 @@ else
                                         }
                                     </div>
                                 </fieldset>
+                                </div>
                             }
                             else if (string.Equals(field.DataTypeName, "List", StringComparison.OrdinalIgnoreCase))
                             {
                                 // Legacy DropDownListProfileField: a single-select dropdown, not radios.
-                                <div class="govuk-form-group">
+                                <div class="@groupClass">
                                     <label class="govuk-label" for="@fieldName">@field.Label</label>
-                                    <select class="govuk-select" id="@fieldName" name="@fieldName">
+                                    @if (hasError)
+                                    {
+                                        <p id="@errorId" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> @field.ErrorMessage</p>
+                                    }
+                                    <select class="govuk-select@(hasError ? " govuk-select--error" : null)" id="@fieldName" name="@fieldName" aria-describedby="@(hasError ? errorId : null)">
                                         <option value="">Please select...</option>
                                         @foreach (var option in field.Options)
                                         {
@@ -72,9 +85,13 @@ else
                             else if (string.Equals(field.DataTypeName, "Boolean", StringComparison.OrdinalIgnoreCase))
                             {
                                 // Legacy BooleanProfileField: a Yes/No dropdown, not a checkbox or radios.
-                                <div class="govuk-form-group">
+                                <div class="@groupClass">
                                     <label class="govuk-label" for="@fieldName">@field.Label</label>
-                                    <select class="govuk-select" id="@fieldName" name="@fieldName">
+                                    @if (hasError)
+                                    {
+                                        <p id="@errorId" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> @field.ErrorMessage</p>
+                                    }
+                                    <select class="govuk-select@(hasError ? " govuk-select--error" : null)" id="@fieldName" name="@fieldName" aria-describedby="@(hasError ? errorId : null)">
                                         <option value="">Please select...</option>
                                         <option value="true" selected="@(field.BooleanValue == true ? "selected" : null)">Yes</option>
                                         <option value="false" selected="@(field.BooleanValue == false ? "selected" : null)">No</option>
@@ -84,8 +101,12 @@ else
                             else if (string.Equals(field.DataTypeName, "Long Text", StringComparison.OrdinalIgnoreCase))
                             {
                                 // Legacy LongTextProfileField: TinyMCE toolbar (undo, redo, italic, bullets, link) plus RadSpell.
-                                <div class="govuk-form-group">
+                                <div class="@groupClass">
                                     <label class="govuk-label" for="@fieldName">@field.Label</label>
+                                    @if (hasError)
+                                    {
+                                        <p id="@errorId" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> @field.ErrorMessage</p>
+                                    }
                                     <div class="app-richtext-toolbar" role="toolbar" aria-label="@field.Label formatting">
                                         <button type="button" class="app-richtext-toolbar__button app-richtext-toolbar__button--icon" data-richtext-command="undo" data-richtext-target="@fieldName" aria-label="Undo" title="Undo">&#8630;</button>
                                         <button type="button" class="app-richtext-toolbar__button app-richtext-toolbar__button--icon" data-richtext-command="redo" data-richtext-target="@fieldName" aria-label="Redo" title="Redo">&#8631;</button>
@@ -95,15 +116,19 @@ else
                                         <span class="app-richtext-toolbar__divider" aria-hidden="true"></span>
                                         <button type="button" class="app-richtext-toolbar__button app-richtext-toolbar__button--icon" data-richtext-command="link" data-richtext-target="@fieldName" aria-label="Insert link" title="Insert link">&#128279;</button>
                                     </div>
-                                    <textarea class="govuk-textarea app-richtext-editor" id="@fieldName" name="@fieldName" rows="8" spellcheck="true">@field.TextValue</textarea>
+                                    <textarea class="govuk-textarea app-richtext-editor@(hasError ? " govuk-textarea--error" : null)" id="@fieldName" name="@fieldName" rows="8" spellcheck="true" aria-describedby="@(hasError ? errorId : null)">@field.TextValue</textarea>
                                     <button type="button" class="govuk-button govuk-!-margin-top-2" data-spellcheck-target="@fieldName">Spell check</button>
                                 </div>
                             }
                             else
                             {
-                                <div class="govuk-form-group">
+                                <div class="@groupClass">
                                     <label class="govuk-label" for="@fieldName">@field.Label</label>
-                                    <textarea class="govuk-textarea" id="@fieldName" name="@fieldName" rows="3">@field.TextValue</textarea>
+                                    @if (hasError)
+                                    {
+                                        <p id="@errorId" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> @field.ErrorMessage</p>
+                                    }
+                                    <textarea class="govuk-textarea@(hasError ? " govuk-textarea--error" : null)" id="@fieldName" name="@fieldName" rows="3" aria-describedby="@(hasError ? errorId : null)">@field.TextValue</textarea>
                                 </div>
                             }
                         }
