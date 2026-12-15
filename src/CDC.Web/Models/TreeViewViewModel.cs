@@ -66,4 +66,7 @@ public sealed record TreeViewViewModel
     /// a group stands in for everything under it); wrong for trees where unrelated nodes -
     /// including a group and one of its own descendants - must each be selectable independently.
     public bool EnforceHierarchyExclusivity { get; init; } = true;
+
+    /// Renders inactive nodes visible but disabled, so they cannot be selected.
+    public bool DisableInactive { get; init; }
 }
