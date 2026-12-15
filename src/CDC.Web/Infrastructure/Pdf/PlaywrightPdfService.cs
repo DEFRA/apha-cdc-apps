@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Microsoft.Playwright;
 
@@ -5,12 +6,17 @@ namespace CDC.Web.Infrastructure.Pdf;
 
 /// <summary>
 /// Renders HTML to PDF with Playwright's headless Chromium. One browser is shared for the
-/// application's lifetime and each render gets its own isolated context; concurrent renders are
-/// capped because Chromium is memory-hungry. A browser that has exited is replaced by a new one.
+/// application's lifetime and its pages are reused between renders, since creating a page costs far more than printing into one;
+/// concurrent renders are capped because Chromium is memory-hungry. A browser that has exited is replaced by a new one.
 /// </summary>
 public sealed partial class PlaywrightPdfService : IPlaywrightPdfService, IAsyncDisposable
 {
     private static readonly byte[] PdfSignature = "%PDF"u8.ToArray();
+
+    // Creating a Chromium page costs far more than printing into one (about 2s against under 0.7s on a developer machine, with the
+    // report HTML already built), so a page is kept after a successful render and the next render reuses it. A page is only ever
+    // held by one render at a time, and the reports are self-contained HTML with no script, storage or network.
+    private readonly ConcurrentStack<RenderPage> idlePages = new();
 
     private readonly ILogger<PlaywrightPdfService> logger;
     private readonly Func<CancellationToken, Task<IBrowser>> launchBrowser;
@@ -85,6 +91,11 @@ public sealed partial class PlaywrightPdfService : IPlaywrightPdfService, IAsync
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        while (idlePages.TryPop(out var idle))
+        {
+            await CloseQuietlyAsync(idle);
+        }
+
         if (browser is not null)
         {
             await CloseQuietlyAsync(browser);
@@ -95,22 +106,67 @@ public sealed partial class PlaywrightPdfService : IPlaywrightPdfService, IAsync
         browserLock.Dispose();
     }
 
-    private static async Task<byte[]> PrintAsync(IBrowser chromium, string html, PdfRenderOptions options)
+    private async Task<byte[]> PrintAsync(IBrowser chromium, string html, PdfRenderOptions options)
     {
-        await using var context = await chromium.NewContextAsync();
-        var page = await context.NewPageAsync();
+        var page = await RentPageAsync(chromium);
+        var reusable = false;
 
-        await page.SetContentAsync(html, new PageSetContentOptions { WaitUntil = WaitUntilState.Load });
-
-        var pdf = await page.PdfAsync(BuildPdfOptions(options));
-
-        if (pdf.Length < PdfSignature.Length || !pdf.AsSpan(0, PdfSignature.Length).SequenceEqual(PdfSignature))
+        try
         {
-            throw new PdfRenderException("The browser returned data that is not a PDF.");
+            await page.Page.SetContentAsync(html, new PageSetContentOptions { WaitUntil = WaitUntilState.Load });
+
+            var pdf = await page.Page.PdfAsync(BuildPdfOptions(options));
+
+            if (pdf.Length < PdfSignature.Length || !pdf.AsSpan(0, PdfSignature.Length).SequenceEqual(PdfSignature))
+            {
+                throw new PdfRenderException("The browser returned data that is not a PDF.");
+            }
+
+            reusable = true;
+
+            return pdf;
+        }
+        finally
+        {
+            if (reusable)
+            {
+                idlePages.Push(page);
+            }
+            else
+            {
+                await CloseQuietlyAsync(page);
+            }
+        }
+    }
+
+    // A kept page belongs to the browser that made it; one left by a browser that has since been replaced is closed, not used.
+    private async Task<RenderPage> RentPageAsync(IBrowser chromium)
+    {
+        while (idlePages.TryPop(out var idle))
+        {
+            if (ReferenceEquals(idle.Browser, chromium))
+            {
+                return idle;
+            }
+
+            await CloseQuietlyAsync(idle);
         }
 
-        return pdf;
+        var context = await chromium.NewContextAsync();
+
+        try
+        {
+            return new RenderPage(chromium, context, await context.NewPageAsync());
+        }
+        catch
+        {
+            await context.DisposeAsync();
+
+            throw;
+        }
     }
+
+    private sealed record RenderPage(IBrowser Browser, IBrowserContext Context, IPage Page);
 
     private static PagePdfOptions BuildPdfOptions(PdfRenderOptions options)
     {
@@ -193,6 +249,19 @@ public sealed partial class PlaywrightPdfService : IPlaywrightPdfService, IAsync
         finally
         {
             browserLock.Release();
+        }
+    }
+
+    // A page whose context cannot be closed (its browser may be gone) must not hide why it was being closed.
+    private async Task CloseQuietlyAsync(RenderPage page)
+    {
+        try
+        {
+            await page.Context.DisposeAsync();
+        }
+        catch (PlaywrightException exception)
+        {
+            LogBrowserCloseFailed(exception);
         }
     }
 
