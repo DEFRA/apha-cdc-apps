@@ -318,4 +318,15 @@ public class ReviewEmailComposerTests
         revisionLink.Should().BeGreaterThan(profileTitle);
         instructions.Should().BeGreaterThan(revisionLink);
     }
+
+    [Fact]
+    public void Compose_RemovesAProfileTitleThatContainsOnlyAListMarker()
+    {
+        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active")));
+        user = user with { Profiles = [user.Profiles[0] with { Title = "<p>&bull;</p>" }] };
+
+        var body = Body(user);
+
+        body.Should().Contain("## version 2.1 (draft)").And.NotContain("&bull;").And.NotContain("•");
+    }
 }

@@ -160,6 +160,21 @@ public class ReviewNotificationsJobTests
         sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Fact]
+    public async Task RunAsync_UsesConfiguredSupportMailbox()
+    {
+        options.SupportMailbox = "support@example.test";
+        repository.Setup(r => r.GetUsersDueReviewAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([User("Ann", "ann@example.test")]);
+        EmailMessage? message = null;
+        sender.Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
+            .Callback<EmailMessage, CancellationToken>((m, _) => message = m);
+
+        await CreateJob().RunAsync(CancellationToken.None);
+
+        message!.Body.Should().Contain("support@example.test");
+    }
+
     private void VerifyErrorLogged(Times times) => VerifyLogged(LogLevel.Error, times);
 
 #pragma warning disable CA1873 // Mock verification expressions are not logging calls
