@@ -171,6 +171,100 @@ public class PlaywrightPdfServiceTests
         Assert.True(chromium.IsClosed);
     }
 
+    // Creating a page was the bulk of a report's time (about 2s of 2.5s on a developer machine), so a page is kept between renders.
+    [Fact]
+    public async Task RenderAsync_ReusesThePageOfTheLastRender_InsteadOfCreatingANewOne()
+    {
+        var chromium = new FakeChromium(Pdf);
+        await using var service = CreateService(() => chromium);
+
+        await service.RenderAsync(Html, new PdfRenderOptions());
+        await service.RenderAsync(Html, new PdfRenderOptions());
+        await service.RenderAsync(Html, new PdfRenderOptions());
+
+        Assert.Equal(1, chromium.ContextsCreated);
+        Assert.Equal(0, chromium.ContextsClosed);
+    }
+
+    [Fact]
+    public async Task RenderAsync_UsesAPageEachForRendersThatOverlap()
+    {
+        var chromium = new FakeChromium(Pdf);
+        await using var service = CreateService(() => chromium);
+
+        await Task.WhenAll(
+            service.RenderAsync(Html, new PdfRenderOptions()),
+            service.RenderAsync(Html, new PdfRenderOptions()));
+        await service.RenderAsync(Html, new PdfRenderOptions());
+
+        Assert.InRange(chromium.ContextsCreated, 1, 2);
+    }
+
+    [Fact]
+    public async Task RenderAsync_DoesNotKeepThePage_OfARenderThatFailed()
+    {
+        var chromium = new FakeChromium("<html>"u8.ToArray());
+        await using var service = CreateService(() => chromium);
+
+        await Assert.ThrowsAsync<PdfRenderException>(() => service.RenderAsync(Html, new PdfRenderOptions()));
+        await Assert.ThrowsAsync<PdfRenderException>(() => service.RenderAsync(Html, new PdfRenderOptions()));
+
+        Assert.Equal(2, chromium.ContextsCreated);
+        Assert.Equal(2, chromium.ContextsClosed);
+    }
+
+    [Fact]
+    public async Task RenderAsync_ClosesAPageLeftByABrowserThatWasReplaced_AndMakesANewOne()
+    {
+        var first = new FakeChromium(Pdf);
+        var second = new FakeChromium(Pdf);
+        var browsers = new Queue<FakeChromium>([first, second]);
+        await using var service = CreateService(browsers.Dequeue);
+        await service.RenderAsync(Html, new PdfRenderOptions());
+        first.IsConnected = false;
+
+        await service.RenderAsync(Html, new PdfRenderOptions());
+
+        Assert.Equal(1, first.ContextsClosed);
+        Assert.Equal(1, second.ContextsCreated);
+    }
+
+    [Fact]
+    public async Task RenderAsync_ClosesTheContext_WhenThePageCannotBeCreated()
+    {
+        var first = new FakeChromium(Pdf) { ThrowOnNewPage = new PlaywrightException("Target closed") };
+        var browsers = new Queue<FakeChromium>([first, new FakeChromium(Pdf)]);
+        await using var service = CreateService(browsers.Dequeue);
+
+        Assert.Equal(Pdf, await service.RenderAsync(Html, new PdfRenderOptions()));
+
+        Assert.Equal(1, first.ContextsCreated);
+        Assert.Equal(1, first.ContextsClosed);
+    }
+
+    [Fact]
+    public async Task RenderAsync_ReportsTheRenderFailure_WhenThePageCannotBeClosedAfterwards()
+    {
+        var chromium = new FakeChromium("<html>"u8.ToArray()) { ThrowOnContextClose = new PlaywrightException("already gone") };
+        await using var service = CreateService(() => chromium);
+
+        var exception = await Assert.ThrowsAsync<PdfRenderException>(() => service.RenderAsync(Html, new PdfRenderOptions()));
+
+        Assert.Equal("The browser returned data that is not a PDF.", exception.Message);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_ClosesThePagesKeptForReuse()
+    {
+        var chromium = new FakeChromium(Pdf);
+        var service = CreateService(() => chromium);
+        await service.RenderAsync(Html, new PdfRenderOptions());
+
+        await service.DisposeAsync();
+
+        Assert.Equal(1, chromium.ContextsClosed);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
