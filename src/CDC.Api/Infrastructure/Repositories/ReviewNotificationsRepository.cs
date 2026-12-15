@@ -1,3 +1,4 @@
+using CDC.Api.Domain.Entities;
 using CDC.Api.Features.ReviewNotifications.Dtos;
 using CDC.Api.Features.ReviewNotifications.Interfaces;
 using Dapper;
@@ -19,13 +20,15 @@ public sealed class ReviewNotificationsRepository(IDbConnectionFactory connectio
 
     // HasPublishedVersion mirrors how spgProfile finds the current published version.
     internal const string ProfilesQuery =
-        "SELECT p.UserId, pv.ProfileId, p.ProfileVersionId, p.ProfileTitle, p.ScenarioTitle, p.VersionMajor, p.VersionMinor, " +
+        "SELECT p.UserId, pv.ProfileId, p.ProfileVersionId, p.ProfileTitle, p.ScenarioTitle, p.VersionMajor, p.VersionMinor, r.Name AS RoleName, " +
         "CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.ProfileVersion pub " +
         "INNER JOIN dbo.luProfileVersionState s ON s.Id = pub.ProfileVersionStateId " +
         "WHERE pub.ProfileId = pv.ProfileId AND pub.EffectiveDateTo IS NULL AND s.Name = 'Published') " +
         "THEN 1 ELSE 0 END AS bit) AS HasPublishedVersion " +
         "FROM dbo.vwReviewEmailProfiles p " +
-        "INNER JOIN dbo.ProfileVersion pv ON pv.Id = p.ProfileVersionId";
+        "INNER JOIN dbo.ProfileVersion pv ON pv.Id = p.ProfileVersionId " +
+        "LEFT JOIN dbo.ProfileUser pu ON pu.UserId = p.UserId AND pu.ProfileId = pv.ProfileId " +
+        "LEFT JOIN dbo.luProfileUserRole r ON r.Id = pu.ProfileUserRoleId";
 
     internal const string SectionsQuery =
         "SELECT UserId, ProfileVersionId, ShortName, SectionNumber, TechnicalReviewStatus, PolicyReviewStatus, " +
@@ -55,7 +58,7 @@ public sealed class ReviewNotificationsRepository(IDbConnectionFactory connectio
                     sections
                         .Where(s => s.UserId == user.Id && s.ProfileVersionId == p.ProfileVersionId)
                         .OrderBy(s => s.SectionNumber)
-                        .Select(ToSection)
+                        .Select(s => ToSection(s, ProfileRoleCatalog.ReviewTypeOf(p.RoleName)))
                         .ToList(),
                     p.HasPublishedVersion))
                 .Where(p => p.Sections.Count > 0)
@@ -71,12 +74,18 @@ public sealed class ReviewNotificationsRepository(IDbConnectionFactory connectio
         return result;
     }
 
-    private static ReviewDueSection ToSection(SectionRow row) => new(
-        row.SectionNumber,
-        row.ShortName,
-        new ReviewItem(row.NextAuthorReview, row.AuthorReviewStatus),
-        new ReviewItem(row.NextTechnicalReview, row.TechnicalReviewStatus),
-        new ReviewItem(row.NextPolicyReview, row.PolicyReviewStatus));
+    // A user is only reminded of the review their role owns; an unrecognised role keeps all three.
+    private static ReviewDueSection ToSection(SectionRow row, ReviewType? owned)
+    {
+        var none = new ReviewItem(null, null);
+
+        return new(
+            row.SectionNumber,
+            row.ShortName,
+            owned is null or ReviewType.Author ? new ReviewItem(row.NextAuthorReview, row.AuthorReviewStatus) : none,
+            owned is null or ReviewType.Va ? new ReviewItem(row.NextTechnicalReview, row.TechnicalReviewStatus) : none,
+            owned is null or ReviewType.Policy ? new ReviewItem(row.NextPolicyReview, row.PolicyReviewStatus) : none);
+    }
 
     internal sealed class UserRow
     {
@@ -98,6 +107,8 @@ public sealed class ReviewNotificationsRepository(IDbConnectionFactory connectio
         public string ProfileTitle { get; set; } = string.Empty;
 
         public string? ScenarioTitle { get; set; }
+
+        public string? RoleName { get; set; }
 
         public byte VersionMajor { get; set; }
 

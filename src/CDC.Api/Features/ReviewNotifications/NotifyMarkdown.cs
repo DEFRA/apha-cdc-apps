@@ -12,13 +12,43 @@ internal static partial class NotifyMarkdown
     internal static bool TryGetWebUri(string value, out Uri uri) =>
         Uri.TryCreate(value, UriKind.Absolute, out uri!) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 
-    // Titles are stored as HTML (for example <p>Goat Pox</p>), so tags go first, then the characters Notify treats as markup.
-    internal static string Clean(string value) =>
-        WebUtility.HtmlDecode(HtmlTag().Replace(value, string.Empty))
+    // Titles and section names may contain rich-text bullet characters. Strip those leading literal
+    // bullets so Notify adds exactly one bullet for each review instead of rendering "bullet • text".
+    internal static string Clean(string value)
+    {
+        var cleaned = WebUtility.HtmlDecode(WebUtility.HtmlDecode(HtmlTag().Replace(value ?? string.Empty, string.Empty)))
             .Replace("\r", " ").Replace("\n", " ")
+            .Replace("&bull;", "•", StringComparison.OrdinalIgnoreCase)
+            .Replace("&#8226;", "•", StringComparison.OrdinalIgnoreCase)
+            .Replace("&#x2022;", "•", StringComparison.OrdinalIgnoreCase)
             .Replace("<", string.Empty).Replace(">", string.Empty)
             .Replace("[", string.Empty).Replace("]", string.Empty)
-            .Replace("*", string.Empty).Replace("`", string.Empty);
+            .Replace("*", string.Empty).Replace("`", string.Empty)
+            .Trim();
+
+        while (cleaned.Length > 0)
+        {
+            cleaned = cleaned.TrimStart();
+
+            if (cleaned.Length == 0)
+            {
+                break;
+            }
+
+            var marker = cleaned[0];
+            if (marker is '•' or '●' or '○' or '◦' or '▪' or '▫' or '■' or '□' or
+                '‣' or '∙' or '·' or '\u2043' or '\u2055' or '\uf0b7' or
+                '-' or '–' or '—')
+            {
+                cleaned = cleaned[1..].TrimStart();
+                continue;
+            }
+
+            break;
+        }
+
+        return cleaned;
+    }
 
     [GeneratedRegex("<[^>]*>")]
     private static partial Regex HtmlTag();
