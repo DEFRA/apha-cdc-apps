@@ -18,6 +18,15 @@ public class EditSpeciesModelTests
     private static readonly Guid MovementsSectionId = Guid.NewGuid();
     private static readonly Guid QuestionId = Guid.NewGuid();
 
+    private static readonly string[] ExpectedMandatoryMessages =
+    [
+        "Select trade routes for question 2.3",
+        "Select importance of export trade for question 2.3",
+        "Select is it easy? for question 2.3",
+        "Enter comments for question 2.3",
+        "Enter notes for question 2.3"
+    ];
+
     private sealed class StubAuthorizationService(bool succeed) : IAuthorizationService
     {
         public Task<AuthorizationResult> AuthorizeAsync(ClaimsPrincipal user, object? resource, IEnumerable<IAuthorizationRequirement> requirements) =>
@@ -597,16 +606,7 @@ public class EditSpeciesModelTests
 
         Assert.IsType<PageResult>(result);
         Assert.Null(api.LastUpdateAnswerDataRequest);
-        Assert.Equal(
-            new[]
-            {
-                "Select trade routes for question 2.3",
-                "Select importance of export trade for question 2.3",
-                "Select is it easy? for question 2.3",
-                "Enter comments for question 2.3",
-                "Enter notes for question 2.3"
-            },
-            pageModel.ValidationErrors.Select(error => error.Message));
+        Assert.Equal(ExpectedMandatoryMessages, pageModel.ValidationErrors.Select(error => error.Message));
         Assert.Equal($"#field_{multiValue.Id}-0", pageModel.ValidationErrors[0].Href);
         Assert.Equal($"#field_{list.Id}", pageModel.ValidationErrors[1].Href);
         var question = Assert.Single(pageModel.EditableQuestions);
