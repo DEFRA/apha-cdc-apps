@@ -33,7 +33,9 @@ internal sealed class FakeChromium
         });
         var context = PlaywrightFake.Create<IBrowserContext>(name => name switch
         {
-            nameof(IBrowserContext.NewPageAsync) => Task.FromResult(page),
+            nameof(IBrowserContext.NewPageAsync) => ThrowOnNewPage is null
+                ? Task.FromResult(page)
+                : Task.FromException<IPage>(ThrowOnNewPage),
             nameof(IAsyncDisposable.DisposeAsync) => new ValueTask(DisposeContext()),
             _ => throw new NotSupportedException(name)
         });
@@ -54,6 +56,10 @@ internal sealed class FakeChromium
     public bool IsConnected { get; set; } = true;
 
     public Exception? ThrowOnNewContext { get; set; }
+
+    public Exception? ThrowOnNewPage { get; set; }
+
+    public Exception? ThrowOnContextClose { get; set; }
 
     public Exception? ThrowOnClose { get; set; }
 
@@ -76,7 +82,7 @@ internal sealed class FakeChromium
     {
         ContextsClosed++;
 
-        return Task.CompletedTask;
+        return ThrowOnContextClose is null ? Task.CompletedTask : Task.FromException(ThrowOnContextClose);
     }
 
     private Task CloseAsync()

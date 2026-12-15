@@ -230,6 +230,30 @@ public class PlaywrightPdfServiceTests
     }
 
     [Fact]
+    public async Task RenderAsync_ClosesTheContext_WhenThePageCannotBeCreated()
+    {
+        var first = new FakeChromium(Pdf) { ThrowOnNewPage = new PlaywrightException("Target closed") };
+        var browsers = new Queue<FakeChromium>([first, new FakeChromium(Pdf)]);
+        await using var service = CreateService(browsers.Dequeue);
+
+        Assert.Equal(Pdf, await service.RenderAsync(Html, new PdfRenderOptions()));
+
+        Assert.Equal(1, first.ContextsCreated);
+        Assert.Equal(1, first.ContextsClosed);
+    }
+
+    [Fact]
+    public async Task RenderAsync_ReportsTheRenderFailure_WhenThePageCannotBeClosedAfterwards()
+    {
+        var chromium = new FakeChromium("<html>"u8.ToArray()) { ThrowOnContextClose = new PlaywrightException("already gone") };
+        await using var service = CreateService(() => chromium);
+
+        var exception = await Assert.ThrowsAsync<PdfRenderException>(() => service.RenderAsync(Html, new PdfRenderOptions()));
+
+        Assert.Equal("The browser returned data that is not a PDF.", exception.Message);
+    }
+
+    [Fact]
     public async Task DisposeAsync_ClosesThePagesKeptForReuse()
     {
         var chromium = new FakeChromium(Pdf);

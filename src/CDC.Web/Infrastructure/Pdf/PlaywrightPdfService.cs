@@ -166,18 +166,6 @@ public sealed partial class PlaywrightPdfService : IPlaywrightPdfService, IAsync
         }
     }
 
-    private async Task CloseQuietlyAsync(RenderPage page)
-    {
-        try
-        {
-            await page.Context.DisposeAsync();
-        }
-        catch (PlaywrightException exception)
-        {
-            LogBrowserCloseFailed(exception);
-        }
-    }
-
     private sealed record RenderPage(IBrowser Browser, IBrowserContext Context, IPage Page);
 
     private static PagePdfOptions BuildPdfOptions(PdfRenderOptions options)
@@ -261,6 +249,19 @@ public sealed partial class PlaywrightPdfService : IPlaywrightPdfService, IAsync
         finally
         {
             browserLock.Release();
+        }
+    }
+
+    // A page whose context cannot be closed (its browser may be gone) must not hide why it was being closed.
+    private async Task CloseQuietlyAsync(RenderPage page)
+    {
+        try
+        {
+            await page.Context.DisposeAsync();
+        }
+        catch (PlaywrightException exception)
+        {
+            LogBrowserCloseFailed(exception);
         }
     }
 
