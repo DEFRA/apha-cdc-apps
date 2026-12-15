@@ -658,6 +658,14 @@ body {
   color: #505a5f;
 }
 
+.app-tree__radio .govuk-label:hover {
+  text-decoration: underline;
+}
+
+.app-tree__radio .app-tree__label--inactive:hover {
+  text-decoration: none;
+}
+
 .app-tree__inactive-tag {
   margin-left: 5px;
   font-style: italic;

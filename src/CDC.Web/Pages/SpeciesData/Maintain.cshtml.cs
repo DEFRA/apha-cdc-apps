@@ -929,6 +929,7 @@ public class MaintainModel(ISpeciesApiService speciesApiService, ILogger<Maintai
                 ItemNameSingular = SpeciesKey,
                 ItemNamePlural = SpeciesKey,
                 SelectedValue = SelectedSpeciesId?.ToString(),
+                DisableInactive = true,
                 Nodes = SpeciesTreeBuilder.Build(species, includeInactive: true, expandAll: true)
             };
         }
