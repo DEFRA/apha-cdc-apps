@@ -33,8 +33,10 @@ internal sealed class FakeChromium
         });
         var context = PlaywrightFake.Create<IBrowserContext>(name => name switch
         {
-            nameof(IBrowserContext.NewPageAsync) => Task.FromResult(page),
-            nameof(IAsyncDisposable.DisposeAsync) => ValueTask.CompletedTask,
+            nameof(IBrowserContext.NewPageAsync) => ThrowOnNewPage is null
+                ? Task.FromResult(page)
+                : Task.FromException<IPage>(ThrowOnNewPage),
+            nameof(IAsyncDisposable.DisposeAsync) => new ValueTask(DisposeContext()),
             _ => throw new NotSupportedException(name)
         });
 
@@ -42,7 +44,7 @@ internal sealed class FakeChromium
         {
             "get_IsConnected" => IsConnected,
             nameof(IBrowser.NewContextAsync) => ThrowOnNewContext is null
-                ? Task.FromResult(context)
+                ? CreateContext(context)
                 : Task.FromException<IBrowserContext>(ThrowOnNewContext),
             nameof(IAsyncDisposable.DisposeAsync) => new ValueTask(CloseAsync()),
             _ => throw new NotSupportedException(name)
@@ -55,9 +57,33 @@ internal sealed class FakeChromium
 
     public Exception? ThrowOnNewContext { get; set; }
 
+    public Exception? ThrowOnNewPage { get; set; }
+
+    public Exception? ThrowOnContextClose { get; set; }
+
     public Exception? ThrowOnClose { get; set; }
 
     public bool IsClosed { get; private set; }
+
+    /// <summary>Gets how many contexts (each holding one page) were created.</summary>
+    public int ContextsCreated { get; private set; }
+
+    /// <summary>Gets how many of those contexts were closed.</summary>
+    public int ContextsClosed { get; private set; }
+
+    private Task<IBrowserContext> CreateContext(IBrowserContext context)
+    {
+        ContextsCreated++;
+
+        return Task.FromResult(context);
+    }
+
+    private Task DisposeContext()
+    {
+        ContextsClosed++;
+
+        return ThrowOnContextClose is null ? Task.CompletedTask : Task.FromException(ThrowOnContextClose);
+    }
 
     private Task CloseAsync()
     {
