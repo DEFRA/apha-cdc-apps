@@ -329,4 +329,31 @@ public class ReviewEmailComposerTests
 
         body.Should().Contain("## version 2.1 (draft)").And.NotContain("&bull;").And.NotContain("•");
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("<p>&bull;</p>")]
+    public void Clean_ReturnsEmpty_WhenNoVisibleTextRemains(string? value)
+    {
+        NotifyMarkdown.Clean(value!).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("○ Goat Pox")]
+    [InlineData("◦ Goat Pox")]
+    [InlineData("▪ Goat Pox")]
+    [InlineData("▫ Goat Pox")]
+    [InlineData("■ Goat Pox")]
+    [InlineData("□ Goat Pox")]
+    [InlineData("‣ Goat Pox")]
+    [InlineData("∙ Goat Pox")]
+    [InlineData("· Goat Pox")]
+    [InlineData("⁃ Goat Pox")]
+    [InlineData("⁕ Goat Pox")]
+    public void Clean_RemovesEverySupportedLeadingBulletMarker(string value)
+    {
+        NotifyMarkdown.Clean(value).Should().Be("Goat Pox");
+    }
 }
