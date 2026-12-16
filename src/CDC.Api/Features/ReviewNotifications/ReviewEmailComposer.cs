@@ -30,26 +30,67 @@ public static class ReviewEmailComposer
     /// <param name="user">The user and their due profile sections.</param>
     /// <param name="now">The current date and time, used to decide which reviews are due or overdue.</param>
     /// <param name="homePageUrl">The address D2R2 is opened at (<c>App:BaseUrl</c>); links are omitted when it is empty or not a web address.</param>
-    public static EmailMessage Compose(ReviewDueUser user, DateTime now, string homePageUrl)
+    /// <param name="supportMailbox">Mailbox shown to recipients who need help or did not expect the email.</param>
+    /// <returns>The message, or <see langword="null"/> when the user has no overdue or due soon review of their own.</returns>
+    public static EmailMessage? Compose(ReviewDueUser user, DateTime now, string homePageUrl, string supportMailbox = "D2R2@defra.gov.uk")
     {
-        var body = new StringBuilder();
         var hasHomePage = TryGetWebUri(homePageUrl, out var homePage);
+        var baseUri = hasHomePage ? homePage : null;
 
         // Sorted on the cleaned title: the stored HTML tags would otherwise decide the order.
-        foreach (var profile in user.Profiles.OrderBy(p => Clean(p.Title), StringComparer.OrdinalIgnoreCase))
+        var profiles = user.Profiles
+            .Select(p => (Profile: p, Reviews: CollectReviews(p, now)))
+            .Where(x => x.Reviews.Count > 0)
+            .OrderBy(x => Clean(x.Profile.Title), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (profiles.Count == 0)
         {
-            AppendProfile(body, profile, now, hasHomePage ? homePage : null);
+            return null;
         }
 
-        if (hasHomePage)
+        var allReviews = profiles.SelectMany(x => x.Reviews).ToList();
+        var body = new StringBuilder();
+
+        body.Append("# Profile reviews to action\n\n")
+            .Append(Summary(allReviews.Count(r => r.Overdue), allReviews.Count(r => !r.Overdue), profiles.Count)).Append("\n\n");
+
+        if (baseUri is not null)
         {
-            body.Append("You can access [D2R2](").Append(homePage.AbsoluteUri).Append(").\n\n");
+            body.Append("[Open D2R2](").Append(baseUri.AbsoluteUri).Append(")\n\n");
         }
+
+        foreach (var (profile, reviews) in profiles)
+        {
+            AppendProfile(body, profile, reviews, baseUri);
+        }
+
+        AppendInstructions(body, supportMailbox);
 
         return new EmailMessage(user.EmailAddress, Clean(user.FullName), Subject, body.ToString().TrimEnd());
     }
 
-    private static void AppendProfile(StringBuilder body, ReviewDueProfile profile, DateTime now, Uri? baseUri)
+    private static string Summary(int overdue, int dueSoon, int profiles)
+    {
+        var parts = new List<string>();
+        if (overdue > 0)
+        {
+            parts.Add($"{overdue} overdue");
+        }
+
+        if (dueSoon > 0)
+        {
+            parts.Add($"{dueSoon} due soon");
+        }
+
+        var total = overdue + dueSoon;
+        var noun = total == 1 ? "review" : "reviews";
+
+        return $"You have {string.Join(" and ", parts)} {noun}" +
+               $" across {profiles} {(profiles == 1 ? "profile" : "profiles")}.";
+    }
+
+    private static void AppendProfile(StringBuilder body, ReviewDueProfile profile, List<DueReview> reviews, Uri? baseUri)
     {
         var title = Clean(string.IsNullOrEmpty(profile.ScenarioTitle)
             ? $"{profile.Title} - version {profile.Version} (draft)"
@@ -57,66 +98,79 @@ public static class ReviewEmailComposer
 
         body.Append("## ").Append(title).Append("\n\n");
 
-        foreach (var section in profile.Sections)
+        if (baseUri is not null && profile.ProfileId != Guid.Empty)
         {
-            // Same column order as the legacy table.
-            var reviews = new[]
-                {
-                    DescribeReview("VA", section.Technical, now),
-                    DescribeReview("policy", section.Policy, now),
-                    DescribeReview("author", section.Author, now)
-                }
-                .Where(text => text.Length > 0)
-                .ToList();
+            var reviewDates = new Uri(baseUri, $"{RevisionDatesPath}/{profile.ProfileId}");
+            body.Append("[Open the revision dates for this profile](").Append(reviewDates.AbsoluteUri).Append(")\n");
 
-            if (reviews.Count == 0)
+            if (profile.HasPublishedVersion)
             {
-                continue;
+                var comparison = new Uri(baseUri, $"{ComparisonPath}?handler=Review&profileId={profile.ProfileId}");
+                body.Append("[Download the changes since the published version (PDF)](").Append(comparison.AbsoluteUri).Append(")\n");
             }
 
-            body.Append("* ").Append(section.Number.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(Clean(section.Name))
-                .Append(" - ").Append(string.Join(", ", reviews)).Append('\n');
+            body.Append('\n');
         }
 
-        body.Append('\n');
+        AppendGroup(body, "Overdue:", reviews.Where(r => r.Overdue));
+        AppendGroup(body, "Due soon:", reviews.Where(r => !r.Overdue));
+    }
 
-        if (baseUri is null || profile.ProfileId == Guid.Empty)
+    private static void AppendGroup(StringBuilder body, string heading, IEnumerable<DueReview> reviews)
+    {
+        var list = reviews.ToList();
+        if (list.Count == 0)
         {
             return;
         }
 
-        var reviewDates = new Uri(baseUri, $"{RevisionDatesPath}/{profile.ProfileId}");
-        body.Append("[Open the revision dates for this profile](").Append(reviewDates.AbsoluteUri).Append(")\n\n");
+        body.Append(heading).Append("\n\n");
 
-        if (profile.HasPublishedVersion)
+        foreach (var review in list)
         {
-            var comparison = new Uri(baseUri, $"{ComparisonPath}?handler=Review&profileId={profile.ProfileId}");
-            body.Append("[Download the changes since the published version (PDF)](").Append(comparison.AbsoluteUri).Append(")\n\n");
+            body.Append("* ").Append(review.Number.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(Clean(review.Name))
+                .Append(" - ").Append(review.Type).Append(" review, due ")
+                .Append(review.Date.ToString(DateFormat, CultureInfo.InvariantCulture)).Append('\n');
         }
+
+        body.Append('\n');
     }
 
-    // As legacy, completed reviews in the window are listed too; the state is text, not colour.
-    private static string DescribeReview(string type, ReviewItem item, DateTime now)
+    private static void AppendInstructions(StringBuilder body, string supportMailbox)
     {
-        if (item.NextReview is not { } date || item.Status is null || date >= now.AddDays(ReminderWindowDays))
-        {
-            return string.Empty;
-        }
-
-        string state;
-        if (item.Status == "Complete")
-        {
-            state = "completed";
-        }
-        else if (date.Date < now.Date)
-        {
-            state = "overdue";
-        }
-        else
-        {
-            state = "due soon";
-        }
-
-        return $"{type} review {date.ToString(DateFormat, CultureInfo.InvariantCulture)} ({state})";
+        body.Append("---\n\n")
+            .Append("## How to update a review\n\n")
+            .Append("After completing an author, veterinary adviser (VA) or policy review:\n\n")
+            .Append("1. Open the revision dates using the link under the profile name. Or find the profile on the search page, select the Browse link and then the revision dates tab.\n")
+            .Append("2. Find the section and review type.\n")
+            .Append("3. Set the status to Complete using the drop-down list.\n\n")
+            .Append("If you have a problem accessing the D2R2 application, or are not sure why you have received this email, please contact us by emailing the D2R2 mailbox:\n")
+            .Append(supportMailbox);
     }
+
+    private static List<DueReview> CollectReviews(ReviewDueProfile profile, DateTime now) =>
+        profile.Sections
+            .SelectMany(s => new[]
+            {
+                // Same order as the legacy table columns.
+                ToDueReview(s, "VA", s.Technical, now),
+                ToDueReview(s, "policy", s.Policy, now),
+                ToDueReview(s, "author", s.Author, now)
+            })
+            .OfType<DueReview>()
+            .OrderBy(r => r.Number)
+            .ToList();
+
+    // Complete reviews, undated reviews and reviews outside the window are not reminders.
+    private static DueReview? ToDueReview(ReviewDueSection section, string type, ReviewItem item, DateTime now)
+    {
+        if (item.NextReview is not { } date || item.Status is null || item.Status == "Complete" || date >= now.AddDays(ReminderWindowDays))
+        {
+            return null;
+        }
+
+        return new DueReview(section.Number, section.Name, type, date, date.Date < now.Date);
+    }
+
+    private sealed record DueReview(int Number, string Name, string Type, DateTime Date, bool Overdue);
 }

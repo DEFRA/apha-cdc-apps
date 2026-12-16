@@ -7,6 +7,7 @@ namespace CDC.Api.Tests.ReviewNotifications;
 public class ReviewEmailComposerTests
 {
     private static readonly DateTime Today = new(2026, 10, 20);
+    private static readonly ReviewItem None = new(null, null);
 
     private static string Options(string url = "https://d2r2.example.test/") => url;
 
@@ -16,58 +17,78 @@ public class ReviewEmailComposerTests
         "reviewer@example.test",
         [new ReviewDueProfile(Guid.NewGuid(), Guid.NewGuid(), "Anthrax", scenario, "2.1", [section], hasPublishedVersion)]);
 
-    private static ReviewDueSection Section(ReviewItem author, ReviewItem? technical = null, ReviewItem? policy = null) =>
-        new(3, "Transmission", author, technical ?? new ReviewItem(null, null), policy ?? new ReviewItem(null, null));
+    private static ReviewDueSection Section(ReviewItem author, ReviewItem? technical = null, ReviewItem? policy = null, int number = 3, string name = "Transmission") =>
+        new(number, name, author, technical ?? None, policy ?? None);
+
+    private static string Body(ReviewDueUser user, string? url = null) => ReviewEmailComposer.Compose(user, Today, url ?? Options())!.Body;
 
     [Fact]
-    public void Compose_AddressesTheReviewerAndIdentifiesTheProfile()
+    public void Compose_AddressesTheReviewerWithTheUnchangedSubject()
     {
-        var user = UserWith("Ann Reviewer", null, Section(new ReviewItem(Today, "Active")));
-
-        var message = ReviewEmailComposer.Compose(user, Today, Options());
+        var message = ReviewEmailComposer.Compose(UserWith("Ann Reviewer", null, Section(new ReviewItem(Today, "Active"))), Today, Options())!;
 
         message.ToAddress.Should().Be("reviewer@example.test");
         message.ToName.Should().Be("Ann Reviewer");
         message.Subject.Should().Be("D2R2 - Profile review request");
-        message.Body.Should().Contain("## Anthrax - version 2.1 (draft)")
-            .And.Contain("* 3 Transmission - author review 20 October 2026 (due soon)");
     }
 
     [Fact]
-    public void Compose_ListsReviewsInTheLegacyColumnOrder()
+    public void Compose_PutsSummaryAndHomeLinkFirst_AndInstructionsLast()
     {
-        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active"), new ReviewItem(Today, "Active"), new ReviewItem(Today, "Active")));
+        var body = Body(UserWith("Ann", null, Section(new ReviewItem(Today, "Active"))));
 
-        ReviewEmailComposer.Compose(user, Today, Options()).Body.Should().Contain(
-            "VA review 20 October 2026 (due soon), policy review 20 October 2026 (due soon), author review 20 October 2026 (due soon)");
+        body.Should().StartWith("# Profile reviews to action\n\nYou have 1 due soon review across 1 profile.\n\n[Open D2R2](https://d2r2.example.test/)\n\n## Anthrax - version 2.1 (draft)");
+        body.IndexOf("## How to update a review", StringComparison.Ordinal).Should().BeGreaterThan(body.IndexOf("## Anthrax - version", StringComparison.Ordinal));
+        body.Should().EndWith("D2R2 mailbox:\nD2R2@defra.gov.uk");
     }
 
     [Fact]
-    public void Compose_LeavesGreetingInstructionsAndSupportMailboxToTheTemplate()
+    public void Compose_SummarisesOverdueAndDueSoonAcrossProfiles_WithoutCountsInHeadings()
     {
-        var body = ReviewEmailComposer.Compose(UserWith("Ann", null, Section(new ReviewItem(Today, "Active"))), Today, Options()).Body;
+        var overdue = Section(new ReviewItem(Today.AddDays(-1), "Active"), number: 1);
+        var dueSoon = Section(new ReviewItem(Today.AddDays(2), "Active"), new ReviewItem(Today.AddDays(3), "Active"), number: 2);
+        var template = UserWith("Ann", null, overdue).Profiles[0];
+        var user = UserWith("Ann", null, overdue) with
+        {
+            Profiles = [template, template with { Title = "Brucellosis", Sections = [dueSoon] }]
+        };
 
-        body.Should().NotContain("Dear").And.NotContain("support@example.test").And.NotContain("Please find");
+        var body = Body(user);
+
+        body.Should().StartWith("# Profile reviews to action\n\nYou have 1 overdue and 2 due soon reviews across 2 profiles.")
+            .And.NotContain("Overdue: 1").And.NotContain("Due soon: 2");
     }
 
     [Fact]
-    public void Compose_LinksProfileToItsReviewDatesAndComparison()
+    public void Compose_ListsOverdueBeforeDueSoon_OneBulletEach_AndOmitsEmptyGroups()
+    {
+        var section = Section(new ReviewItem(Today, "Active"), policy: new ReviewItem(Today.AddDays(-2), "Active"), number: 3, name: "Case definition");
+
+        var body = Body(UserWith("Ann", null, section));
+
+        body.Should().Contain("* 3 Case definition - policy review, due 18 October 2026")
+            .And.Contain("* 3 Case definition - author review, due 20 October 2026");
+        body.IndexOf("Overdue:", StringComparison.Ordinal).Should().BeLessThan(body.IndexOf("Due soon:", StringComparison.Ordinal));
+
+        Body(UserWith("Ann", null, Section(new ReviewItem(Today, "Active")))).Should().NotContain("Overdue:");
+    }
+
+    [Fact]
+    public void Compose_LinksProfileToItsRevisionDatesAndComparison()
     {
         var profileId = Guid.NewGuid();
         var user = new ReviewDueUser(Guid.NewGuid(), "Ann", "a@example.test",
             [new ReviewDueProfile(profileId, Guid.NewGuid(), "Anthrax", null, "2.1", [Section(new ReviewItem(Today, "Active"))], true)]);
 
-        ReviewEmailComposer.Compose(user, Today, Options()).Body
-            .Should().Contain($"(https://d2r2.example.test/SurveillanceProfiles/EditProfileAllRevisionDates/{profileId})")
-            .And.Contain($"(https://d2r2.example.test/DiseaseProfiles/CompareVersions?handler=Review&profileId={profileId})");
+        Body(user)
+            .Should().Contain($"[Open the revision dates for this profile](https://d2r2.example.test/SurveillanceProfiles/EditProfileAllRevisionDates/{profileId})")
+            .And.Contain($"[Download the changes since the published version (PDF)](https://d2r2.example.test/DiseaseProfiles/CompareVersions?handler=Review&profileId={profileId})");
     }
 
     [Fact]
     public void Compose_OmitsComparisonLink_WhenTheProfileHasNoPublishedVersion()
     {
-        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active")), hasPublishedVersion: false);
-
-        ReviewEmailComposer.Compose(user, Today, Options()).Body.Should().NotContain("CompareVersions");
+        Body(UserWith("Ann", null, Section(new ReviewItem(Today, "Active")), hasPublishedVersion: false)).Should().NotContain("CompareVersions");
     }
 
     [Fact]
@@ -76,7 +97,7 @@ public class ReviewEmailComposerTests
         var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active")));
         user = user with { Profiles = [user.Profiles[0] with { Title = "<p>Goat Pox</p>" }] };
 
-        ReviewEmailComposer.Compose(user, Today, Options()).Body.Should().Contain("## Goat Pox - version 2.1 (draft)");
+        Body(user).Should().Contain("## Goat Pox - version 2.1 (draft)");
     }
 
     [Fact]
@@ -89,7 +110,7 @@ public class ReviewEmailComposerTests
             Profiles = [template with { Title = "<p>Z test clone</p>" }, template with { Title = "<p>Z test</p>" }]
         };
 
-        var body = ReviewEmailComposer.Compose(user, Today, Options()).Body;
+        var body = Body(user);
 
         body.IndexOf("## Z test - version", StringComparison.Ordinal)
             .Should().BeLessThan(body.IndexOf("## Z test clone - version", StringComparison.Ordinal));
@@ -98,41 +119,48 @@ public class ReviewEmailComposerTests
     [Fact]
     public void Compose_IncludesScenarioTitle_WhenPresent()
     {
-        var user = UserWith("Ann", "Scenario A", Section(new ReviewItem(Today, "Active")));
+        Body(UserWith("Ann", "Scenario A", Section(new ReviewItem(Today, "Active")))).Should().Contain("Anthrax (Scenario A) - version 2.1 (draft)");
+    }
 
-        ReviewEmailComposer.Compose(user, Today, Options()).Body.Should().Contain("Anthrax (Scenario A) - version 2.1 (draft)");
+    [Fact]
+    public void Compose_ExcludesCompletedReviews_FromListAndCounts()
+    {
+        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active"), policy: new ReviewItem(Today.AddDays(-3), "Complete")));
+
+        var body = Body(user);
+
+        body.Should().Contain("You have 1 due soon review")
+            .And.NotContain("* 3 Transmission - policy review");
+    }
+
+    [Fact]
+    public void Compose_ReturnsNull_WhenNothingIsDueOrOverdue()
+    {
+        var user = UserWith("Ann", null, Section(new ReviewItem(Today.AddDays(-3), "Complete"), new ReviewItem(Today.AddDays(14), "Active"), new ReviewItem(null, "Active")));
+
+        ReviewEmailComposer.Compose(user, Today, Options()).Should().BeNull();
     }
 
     [Theory]
-    [InlineData("Active", -1, "author review 19 October 2026 (overdue)")]
-    [InlineData("Proposed", -30, "author review 20 September 2026 (overdue)")]
-    [InlineData("Active", 5, "author review 25 October 2026 (due soon)")]
-    [InlineData("Proposed", 13, "author review 2 November 2026 (due soon)")]
-    [InlineData("Complete", -3, "author review 17 October 2026 (completed)")]
-    public void Compose_LabelsEachReviewWithItsStateInText(string status, int daysFromToday, string expected)
+    [InlineData("Active", -1, "Overdue:", "due 19 October 2026")]
+    [InlineData("Proposed", -30, "Overdue:", "due 20 September 2026")]
+    [InlineData("Active", 5, "Due soon:", "due 25 October 2026")]
+    [InlineData("Proposed", 13, "Due soon:", "due 2 November 2026")]
+    public void Compose_GroupsEachReviewByStatus(string status, int daysFromToday, string heading, string expected)
     {
-        var user = UserWith("Ann", null, Section(new ReviewItem(Today.AddDays(daysFromToday), status)));
+        var body = Body(UserWith("Ann", null, Section(new ReviewItem(Today.AddDays(daysFromToday), status))));
 
-        ReviewEmailComposer.Compose(user, Today, Options()).Body.Should().Contain(expected);
+        body.Should().Contain(heading).And.Contain(expected);
     }
 
     [Theory]
     [InlineData(null, 1)]
     [InlineData("Active", 14)]
-    [InlineData("Complete", 30)]
     public void Compose_LeavesOutReviews_WithNoStatusOrOutsideTheTwoWeekWindow(string? status, int daysFromToday)
     {
         var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active"), new ReviewItem(Today.AddDays(daysFromToday), status)));
 
-        ReviewEmailComposer.Compose(user, Today, Options()).Body.Should().NotContain("VA review");
-    }
-
-    [Fact]
-    public void Compose_LeavesOutReview_WithNoDate()
-    {
-        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active"), new ReviewItem(null, "Active")));
-
-        ReviewEmailComposer.Compose(user, Today, Options()).Body.Should().NotContain("VA review");
+        Body(user).Should().NotContain("VA review");
     }
 
     [Fact]
@@ -140,19 +168,7 @@ public class ReviewEmailComposerTests
     {
         var user = UserWith("<b>Ann</b> [x](http://evil.test)", null, Section(new ReviewItem(Today, "Active")));
 
-        var message = ReviewEmailComposer.Compose(user, Today, Options());
-
-        message.ToName.Should().NotContainAny("<", ">", "[", "]");
-    }
-
-    [Fact]
-    public void Compose_IncludesTheHomePageLink()
-    {
-        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active")));
-
-        ReviewEmailComposer.Compose(user, Today, Options()).Body
-            .Should().Contain("You can access [D2R2](https://d2r2.example.test/).")
-            .And.NotContain("Internal users").And.NotContain("External users");
+        ReviewEmailComposer.Compose(user, Today, Options())!.ToName.Should().NotContainAny("<", ">", "[", "]");
     }
 
     [Theory]
@@ -163,6 +179,181 @@ public class ReviewEmailComposerTests
     {
         var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active")));
 
-        ReviewEmailComposer.Compose(user, Today, Options(url)).Body.Should().NotContain("can access").And.NotContain("http");
+        Body(user, url).Should().NotContain("Open D2R2").And.NotContain("http");
+    }
+
+    [Fact]
+    public void Compose_RemovesLiteralLeadingBullets_FromProfileTitles()
+    {
+        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active")));
+        user = user with { Profiles = [user.Profiles[0] with { Title = "<p>&bull; Goat Pox</p>" }] };
+
+        Body(user).Should().Contain("## Goat Pox - version 2.1 (draft)")
+            .And.NotContain("&bull;").And.NotContain("• Goat Pox");
+    }
+
+    [Fact]
+    public void Compose_RemovesLiteralLeadingBullets_FromSectionNames()
+    {
+        var section = Section(new ReviewItem(Today, "Active"), number: 3, name: "• Case definition");
+
+        var body = Body(UserWith("Ann", null, section));
+
+        body.Should().Contain("* 3 Case definition - author review")
+            .And.NotContain("* 3 • Case definition")
+            .And.NotContain("* 3 · Case definition");
+    }
+
+    [Theory]
+    [InlineData("<p>&#8226; Goat Pox</p>")]
+    [InlineData("<ul><li>● Goat Pox</li></ul>")]
+    [InlineData("- Goat Pox")]
+    [InlineData("– Goat Pox")]
+    [InlineData("&amp;bull; Goat Pox")]
+    public void Compose_RemovesAllLeadingListMarkers_FromProfileTitles(string title)
+    {
+        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active")));
+        user = user with { Profiles = [user.Profiles[0] with { Title = title }] };
+
+        var body = Body(user);
+
+        body.Should().Contain("## Goat Pox - version 2.1 (draft)")
+            .And.NotContain("## • Goat Pox")
+            .And.NotContain("## ● Goat Pox")
+            .And.NotContain("## - Goat Pox")
+            .And.NotContain("## – Goat Pox");
+    }
+
+    [Fact]
+    public void Compose_IncludesSupportMailbox_WithoutAddingGreeting()
+    {
+        var body = Body(UserWith("Ann", null, Section(new ReviewItem(Today, "Active"))));
+
+        body.Should().StartWith("# Profile reviews to action")
+            .And.Contain("D2R2 mailbox:\nD2R2@defra.gov.uk")
+            .And.NotContain("Dear");
+    }
+
+    [Theory]
+    [InlineData("\uf0b7 Goat Pox")]
+    [InlineData("&#x2022; Goat Pox")]
+    [InlineData("&amp;bull; Goat Pox")]
+    [InlineData("<ul><li><b>•</b> Goat Pox</li></ul>")]
+    public void Compose_RemovesUnicodeAndEncodedListMarkers_FromProfileTitles(string title)
+    {
+        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active")));
+        user = user with { Profiles = [user.Profiles[0] with { Title = title }] };
+
+        Body(user).Should().Contain("## Goat Pox - version 2.1 (draft)");
+    }
+
+    [Fact]
+    public void Compose_MatchesTheAgreedReminderLayout()
+    {
+        var user = new ReviewDueUser(
+            Guid.NewGuid(),
+            "Jane Smith",
+            "jane@example.test",
+            [
+                new ReviewDueProfile(
+                    Guid.NewGuid(), Guid.NewGuid(), "Anthrax", "Cattle", "1.2",
+                    [Section(None, technical: None, policy: new ReviewItem(Today.AddDays(-20), "Active"), number: 3, name: "Case definition")],
+                    true),
+                new ReviewDueProfile(
+                    Guid.NewGuid(), Guid.NewGuid(), "Brucellosis", null, "2.0",
+                    [Section(None, technical: new ReviewItem(Today.AddDays(2), "Active"), number: 4, name: "Diagnosis")],
+                    false)
+            ]);
+
+        var body = Body(user);
+
+        body.Should().StartWith("# Profile reviews to action\n\nYou have 1 overdue and 1 due soon reviews across 2 profiles.");
+        body.Should().Contain("[Open D2R2](https://d2r2.example.test/)");
+        body.Should().Contain("## Anthrax (Cattle) - version 1.2 (draft)");
+        body.Should().Contain("[Open the revision dates for this profile]");
+        body.Should().Contain("[Download the changes since the published version (PDF)]");
+        body.Should().Contain("## Brucellosis - version 2.0 (draft)");
+        body.Should().Contain("* 3 Case definition - policy review, due 30 September 2026");
+        body.Should().Contain("* 4 Diagnosis - VA review, due 22 October 2026");
+        body.Should().Contain("## How to update a review");
+        body.Should().Contain("D2R2 mailbox:\nD2R2@defra.gov.uk");
+        body.Should().NotContain("Dear");
+    }
+
+    [Theory]
+    [InlineData("<p>• • Goat Pox</p>")]
+    [InlineData("<ul><li>•</li><li>• Goat Pox</li></ul>")]
+    [InlineData("* * Goat Pox")]
+    public void Compose_GoatPoxIsOneBoldNotifyHeadingWithNoBullet(string title)
+    {
+        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active")));
+        user = user with { Profiles = [user.Profiles[0] with { Title = title, Version = "0.16" }] };
+
+        var body = Body(user);
+
+        body.Should().Contain("## Goat Pox - version 0.16 (draft)")
+            .And.NotContain("## • • Goat Pox")
+            .And.NotContain("## * * Goat Pox")
+            .And.NotContain("\n* Goat Pox")
+            .And.NotContain("**Goat Pox");
+    }
+
+    [Fact]
+    public void Compose_AC1_PutsSummaryAndLinksBeforeProfileAndInstructionsLast()
+    {
+        var profileId = Guid.NewGuid();
+        var user = new ReviewDueUser(Guid.NewGuid(), "Ann", "ann@example.test",
+            [new ReviewDueProfile(profileId, Guid.NewGuid(), "Anthrax", null, "2.1", [Section(new ReviewItem(Today, "Active"))], true)]);
+
+        var body = Body(user);
+        var summary = body.IndexOf("You have", StringComparison.Ordinal);
+        var openD2r2 = body.IndexOf("[Open D2R2]", StringComparison.Ordinal);
+        var profileTitle = body.IndexOf("## Anthrax", StringComparison.Ordinal);
+        var revisionLink = body.IndexOf("[Open the revision dates for this profile]", StringComparison.Ordinal);
+        var instructions = body.IndexOf("## How to update a review", StringComparison.Ordinal);
+
+        summary.Should().BeGreaterThanOrEqualTo(0);
+        openD2r2.Should().BeGreaterThan(summary);
+        profileTitle.Should().BeGreaterThan(openD2r2);
+        revisionLink.Should().BeGreaterThan(profileTitle);
+        instructions.Should().BeGreaterThan(revisionLink);
+    }
+
+    [Fact]
+    public void Compose_RemovesAProfileTitleThatContainsOnlyAListMarker()
+    {
+        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active")));
+        user = user with { Profiles = [user.Profiles[0] with { Title = "<p>&bull;</p>" }] };
+
+        var body = Body(user);
+
+        body.Should().Contain("## version 2.1 (draft)").And.NotContain("&bull;").And.NotContain("•");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("<p>&bull;</p>")]
+    public void Clean_ReturnsEmpty_WhenNoVisibleTextRemains(string? value)
+    {
+        NotifyMarkdown.Clean(value!).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("○ Goat Pox")]
+    [InlineData("◦ Goat Pox")]
+    [InlineData("▪ Goat Pox")]
+    [InlineData("▫ Goat Pox")]
+    [InlineData("■ Goat Pox")]
+    [InlineData("□ Goat Pox")]
+    [InlineData("‣ Goat Pox")]
+    [InlineData("∙ Goat Pox")]
+    [InlineData("· Goat Pox")]
+    [InlineData("⁃ Goat Pox")]
+    [InlineData("⁕ Goat Pox")]
+    public void Clean_RemovesEverySupportedLeadingBulletMarker(string value)
+    {
+        NotifyMarkdown.Clean(value).Should().Be("Goat Pox");
     }
 }

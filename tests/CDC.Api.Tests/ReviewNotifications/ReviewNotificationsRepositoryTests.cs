@@ -98,6 +98,66 @@ public sealed class ReviewNotificationsRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task GetUsersDueReviewAsync_KeepsOnlyTheReviewTheRoleOwns()
+    {
+        var due = new DateTime(2026, 10, 25);
+        ScriptUsers([UserId, "Ann", "ann@example.test"]);
+        connection.Script(
+            ReviewNotificationsRepository.ProfilesQuery,
+            new FakeCommandScript
+            {
+                ResultSets =
+                [
+                    new FakeResultSet(
+                        ["UserId", "ProfileVersionId", "ProfileTitle", "ScenarioTitle", "VersionMajor", "VersionMinor", "HasPublishedVersion", "RoleName"],
+                        [[UserId, VersionId, "Anthrax", null, (byte)1, (byte)0, true, "Policy reviewer"]])
+                ]
+            });
+        ScriptSections([UserId, VersionId, "Case definition", 3, "Active", "Active", "Active", due, due, due]);
+
+        var result = await CreateRepository().GetUsersDueReviewAsync(CancellationToken.None);
+
+        var section = result.Single().Profiles.Single().Sections.Single();
+        section.Policy.Should().Be(new Features.ReviewNotifications.Dtos.ReviewItem(due, "Active"));
+        section.Technical.Should().Be(new Features.ReviewNotifications.Dtos.ReviewItem(null, null));
+        section.Author.Should().Be(new Features.ReviewNotifications.Dtos.ReviewItem(null, null));
+    }
+
+    [Theory]
+    [InlineData("Technical reviewer", true, false, false)]
+    [InlineData("VA reviewer", false, true, false)]
+    [InlineData("Policy reviewer", false, false, true)]
+    [InlineData("Unknown reviewer", true, true, true)]
+    public async Task GetUsersDueReviewAsync_FiltersReviewsByProfileRole(
+        string roleName,
+        bool includeAuthor,
+        bool includeVa,
+        bool includePolicy)
+    {
+        var due = new DateTime(2026, 10, 25);
+        ScriptUsers([UserId, "Ann", "ann@example.test"]);
+        connection.Script(
+            ReviewNotificationsRepository.ProfilesQuery,
+            new FakeCommandScript
+            {
+                ResultSets =
+                [
+                    new FakeResultSet(
+                        ["UserId", "ProfileVersionId", "ProfileTitle", "ScenarioTitle", "VersionMajor", "VersionMinor", "HasPublishedVersion", "RoleName"],
+                        [[UserId, VersionId, "Anthrax", null, (byte)1, (byte)0, true, roleName]])
+                ]
+            });
+        ScriptSections([UserId, VersionId, "Case definition", 3, "Active", "Active", "Active", due, due, due]);
+
+        var result = await CreateRepository().GetUsersDueReviewAsync(CancellationToken.None);
+
+        var section = result.Single().Profiles.Single().Sections.Single();
+        section.Author.NextReview.HasValue.Should().Be(includeAuthor);
+        section.Technical.NextReview.HasValue.Should().Be(includeVa);
+        section.Policy.NextReview.HasValue.Should().Be(includePolicy);
+    }
+
+    [Fact]
     public void UsersQuery_ExcludesUnsubscribedUsers()
     {
         ReviewNotificationsRepository.UsersQuery.Should().Contain("SubscribedToReviewEmails = 1");

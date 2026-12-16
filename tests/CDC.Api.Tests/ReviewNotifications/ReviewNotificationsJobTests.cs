@@ -143,6 +143,38 @@ public class ReviewNotificationsJobTests
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
 
+    [Fact]
+    public async Task RunAsync_AC7_SendsNothing_WhenTheUserHasOnlyCompletedReviews()
+    {
+        var complete = new ReviewItem(DateTime.Today.AddDays(-1), "Complete");
+        var user = new ReviewDueUser(
+            Guid.NewGuid(), "Ann", "ann@example.test",
+            [new ReviewDueProfile(Guid.NewGuid(), Guid.NewGuid(), "Anthrax", null, "1.0",
+                [new ReviewDueSection(1, "Intro", complete, complete, complete)])]);
+
+        repository.Setup(r => r.GetUsersDueReviewAsync(It.IsAny<CancellationToken>())).ReturnsAsync([user]);
+
+        var result = await CreateJob().RunAsync(CancellationToken.None);
+
+        result.Should().BeTrue();
+        sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RunAsync_UsesConfiguredSupportMailbox()
+    {
+        options.SupportMailbox = "support@example.test";
+        repository.Setup(r => r.GetUsersDueReviewAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([User("Ann", "ann@example.test")]);
+        EmailMessage? message = null;
+        sender.Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
+            .Callback<EmailMessage, CancellationToken>((m, _) => message = m);
+
+        await CreateJob().RunAsync(CancellationToken.None);
+
+        message!.Body.Should().Contain("support@example.test");
+    }
+
     private void VerifyErrorLogged(Times times) => VerifyLogged(LogLevel.Error, times);
 
 #pragma warning disable CA1873 // Mock verification expressions are not logging calls

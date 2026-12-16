@@ -56,7 +56,11 @@ public sealed class ReviewNotificationsJob(
         {
             try
             {
-                var message = ReviewEmailComposer.Compose(user, today, appOptions.Value.BaseUrl);
+                var message = ReviewEmailComposer.Compose(user, today, appOptions.Value.BaseUrl, options.Value.SupportMailbox);
+                if (message is null)
+                {
+                    continue;
+                }
 
                 if (!string.IsNullOrWhiteSpace(testRecipient))
                 {
