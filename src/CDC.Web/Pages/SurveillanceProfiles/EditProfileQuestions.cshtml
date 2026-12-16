@@ -15,7 +15,7 @@
 {
     var tabsModel = Model.BuildTabs("NavigateTab", "profile-questions-panel");
 
-    <form method="post" id="@EditProfileQuestionsModel.FormId">
+    <form method="post" id="@EditProfileQuestionsModel.FormId" data-app-unsaved-changes="Changes made to the profile will not be saved. Do you want to continue?">
         <input type="hidden" name="profileVersionId" value="@Model.CurrentProfileVersionId" />
         <input type="hidden" name="Section" value="@Model.CurrentSection.Id" />
         <input type="hidden" name="lastUpdated" value="@Model.SectionLastUpdated" />
@@ -228,4 +228,6 @@
     <script src="~/js/relevance-confirm.js" asp-append-version="true"></script>
     <script src="~/js/field-visibility.js" asp-append-version="true"></script>
     <script src="~/js/refresh-scroll.js" asp-append-version="true"></script>
+    <partial name="_UnsavedChangesDialog" />
+    <script src="~/js/unsaved-changes.js" asp-append-version="true"></script>
 }

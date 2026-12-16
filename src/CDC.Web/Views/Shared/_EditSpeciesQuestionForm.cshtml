@@ -8,7 +8,7 @@
 }
 else
 {
-    <form method="post" asp-page-handler="Save" asp-route-speciesId="@Model.SpeciesId" asp-route-section="@Model.CurrentSection.Key" asp-route-edit="true">
+    <form method="post" asp-page-handler="Save" asp-route-speciesId="@Model.SpeciesId" asp-route-section="@Model.CurrentSection.Key" asp-route-edit="true" data-app-unsaved-changes="Changes made to the species will not be saved. Do you want to continue?">
         <input type="hidden" name="LastUpdatedBase64" value="@Convert.ToBase64String(Model.AnswerDataLastUpdated)" />
 
         <div class="govuk-button-group app-button-group--right">
