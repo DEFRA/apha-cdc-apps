@@ -27,7 +27,7 @@ public sealed class GetManageProfileQueryHandler(IProfileManagementService profi
             await versions.EnsureCanBrowseAsync(request.ProfileId, profileVersionId, cancellationToken);
         }
 
-        var response = await profileManagementService.GetManageProfileAsync(request.ProfileId, cancellationToken);
+        var response = await profileManagementService.GetManageProfileAsync(request.ProfileId, request.ProfileVersionId, cancellationToken);
 
         return response is null
             ? Result.NotFound<GetManageProfileResponse>($"Profile '{request.ProfileId}' was not found.")

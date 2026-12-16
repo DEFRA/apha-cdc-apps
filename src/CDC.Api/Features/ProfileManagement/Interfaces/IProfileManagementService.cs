@@ -82,4 +82,14 @@ public interface IProfileManagementService
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>The profile's "Manage profile" details, or <see langword="null"/> when it does not exist.</returns>
     Task<GetManageProfileResponse?> GetManageProfileAsync(Guid profileId, CancellationToken cancellationToken);
+
+    /// <summary>Gets the details shown on the "Manage profile" page and the Browse profile tabs, for one version of the profile.
+    /// What the version allows (editing, printing, reports) and the validity dates are those of that version, so an older
+    /// version is read-only and shows its own dates.</summary>
+    /// <param name="profileId">The profile to read.</param>
+    /// <param name="profileVersionId">The version being browsed, which the caller has already checked belongs to the profile and may
+    /// be read; <see langword="null"/> for the profile's current version.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>The profile's details, or <see langword="null"/> when it does not exist.</returns>
+    Task<GetManageProfileResponse?> GetManageProfileAsync(Guid profileId, Guid? profileVersionId, CancellationToken cancellationToken);
 }

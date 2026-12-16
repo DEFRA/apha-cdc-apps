@@ -234,7 +234,11 @@ public sealed class ProfileManagementService(
     }
 
     /// <inheritdoc />
-    public async Task<GetManageProfileResponse?> GetManageProfileAsync(Guid profileId, CancellationToken cancellationToken)
+    public Task<GetManageProfileResponse?> GetManageProfileAsync(Guid profileId, CancellationToken cancellationToken) =>
+        GetManageProfileAsync(profileId, null, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<GetManageProfileResponse?> GetManageProfileAsync(Guid profileId, Guid? profileVersionId, CancellationToken cancellationToken)
     {
         var storedProfile = await repository.GetProfileAttributesAsync(profileId, cancellationToken);
 
@@ -263,7 +267,11 @@ public sealed class ProfileManagementService(
         var linkVisibility = await BuildLinkVisibilityAsync(profile, cancellationToken);
         var latestVersionId = ResolveLatestVersionId(profile);
         var newDraftVersionLabel = await FormatNewDraftVersionLabelAsync(latestVersionId, cancellationToken);
-        var currentProfileVersionId = ResolveCurrentProfileVersionId(profile);
+        // The version the user is browsing decides what they may do and which dates are shown. Taking the profile's current version
+        // instead made an older version look editable, and the page then loaded and saved the current draft in its place.
+        var currentProfileVersionId = profileVersionId is { } requestedVersionId && requestedVersionId != Guid.Empty
+            ? requestedVersionId
+            : ResolveCurrentProfileVersionId(profile);
         var currentVersionSummary = await repository.GetProfileVersionSummaryAsync(currentProfileVersionId, cancellationToken);
         var version = currentVersionSummary is null ? (ProfileVersionFacts?)null : ProfileVersionFacts.From(profile.Id, currentVersionSummary);
         var canEditAllSections = Allows(version, current => current.IsCurrentDraft && ProfileAccess.IsEditor(userContext));
