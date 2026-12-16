@@ -86,6 +86,19 @@ describe('richtext-toolbar', () => {
     expect(textarea.value).toBe('');
   });
 
+  it('points an error summary link at the visible editor, because the textarea is hidden', async () => {
+    document.body.innerHTML = `
+      <div class="govuk-error-summary"><a href="#Notes">Enter notes</a></div>
+      <label for="Notes">Notes</label>
+      <textarea id="Notes"></textarea>
+    `;
+    vi.resetModules();
+    await import('../../src/CDC.Web/wwwroot/js/richtext-toolbar.js');
+
+    expect(document.querySelector('.govuk-error-summary a').getAttribute('href')).toBe('#Notes-editor');
+    expect(document.querySelector('label').getAttribute('for')).toBe('Notes-editor');
+  });
+
   it('fills any element with an answer through the same allow-list, so one editor can show each species answer in turn', async () => {
     const { editor } = await setup('<p>First</p>');
     const view = document.createElement('div');

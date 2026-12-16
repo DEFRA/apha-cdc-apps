@@ -62,6 +62,9 @@ public class EditSpeciesModel : PageModel
     /// <summary>Gets the message to show when a save attempt fails.</summary>
     public string? SaveErrorMessage { get; private set; }
 
+    /// <summary>Gets the mandatory answers missing from the posted section, which stop it being saved.</summary>
+    public IReadOnlyList<SpeciesValidationError> ValidationErrors { get; private set; } = [];
+
     public EditSpeciesSection CurrentSection { get; private set; } = EditSpeciesSectionCatalog.Sections[0];
 
     public EditSpeciesSection? PreviousSection { get; private set; }
@@ -131,9 +134,23 @@ public class EditSpeciesModel : PageModel
             .Select(BuildChange)
             .ToList() ?? [];
 
-        if (changes.Count == 0)
+        if (matchedSection is null || changes.Count == 0)
         {
             return await LoadQuestionsAsync(cancellationToken) ?? Page();
+        }
+
+        var validationErrors = FindMissingMandatoryAnswers(matchedSection, changes);
+        if (validationErrors.Count > 0)
+        {
+            ValidationErrors = validationErrors;
+            var reloadResult = await LoadQuestionsAsync(cancellationToken);
+            if (reloadResult is not null)
+            {
+                return reloadResult;
+            }
+
+            ApplyPostedValues(changes, validationErrors);
+            return Page();
         }
 
         var result = await speciesApiService.UpdateSpeciesAnswerDataAsync(
@@ -152,6 +169,103 @@ public class EditSpeciesModel : PageModel
         // Post-redirect-get: reloads the section with the updated answers and shows the
         // confirmation banner without resubmitting the form on refresh.
         return RedirectToPage(new { speciesId = SpeciesId, section = CurrentSection.Key, edit = true, saved = true });
+    }
+
+    /// <summary>Finds the mandatory fields of <paramref name="section"/> that the posted values leave empty.</summary>
+    private static List<SpeciesValidationError> FindMissingMandatoryAnswers(
+        SpeciesSectionMetadataDto section,
+        IReadOnlyList<SpeciesFieldValueChangeDto> changes)
+    {
+        var changesByField = changes.ToDictionary(change => change.FieldId);
+        var errors = new List<SpeciesValidationError>();
+
+        foreach (var question in section.Questions)
+        {
+            foreach (var field in question.Fields.Where(field => field.IsMandatory))
+            {
+                if (!changesByField.TryGetValue(field.Id, out var change) || !IsEmptyAnswer(field, change))
+                {
+                    continue;
+                }
+
+                var isMultiValue = string.Equals(field.DataTypeName, "MultiValueList", StringComparison.OrdinalIgnoreCase);
+                var href = isMultiValue ? $"#field_{field.Id}-0" : $"#field_{field.Id}";
+                var questionNumber = $"{section.SectionNumber}.{question.QuestionNumber}";
+                errors.Add(new SpeciesValidationError(field.Id, href, BuildRequiredMessage(field, questionNumber)));
+            }
+        }
+
+        return errors;
+    }
+
+    private static bool IsEmptyAnswer(SpeciesFieldMetadataDto field, SpeciesFieldValueChangeDto change) => change.Kind switch
+    {
+        SpeciesFieldValueKind.None => true,
+        SpeciesFieldValueKind.MultiValue => change.MultiValues.Count == 0,
+        // Rich text can post markup with no words in it, such as an empty paragraph.
+        SpeciesFieldValueKind.Text => string.Equals(field.DataTypeName, "Long Text", StringComparison.OrdinalIgnoreCase)
+            && ProfileTitleHtmlFormatter.ToPlainText(change.TextValue).Length == 0,
+        _ => false
+    };
+
+    // The question number is included because labels such as "Comments" repeat across questions.
+    private static string BuildRequiredMessage(SpeciesFieldMetadataDto field, string questionNumber)
+    {
+        var isChoice = field.DataTypeName.Equals("MultiValueList", StringComparison.OrdinalIgnoreCase)
+            || field.DataTypeName.Equals("List", StringComparison.OrdinalIgnoreCase)
+            || field.DataTypeName.Equals("Boolean", StringComparison.OrdinalIgnoreCase);
+        var verb = isChoice ? "Select" : "Enter";
+        var label = field.Name.Length > 1 && char.IsUpper(field.Name[0]) && char.IsLower(field.Name[1])
+            ? char.ToLowerInvariant(field.Name[0]) + field.Name[1..]
+            : field.Name;
+
+        return $"{verb} {label} for question {questionNumber}";
+    }
+
+    /// <summary>Puts the posted values and validation messages back onto the reloaded editable fields,
+    /// so the user does not lose what they entered when the save is refused.</summary>
+    private void ApplyPostedValues(
+        IReadOnlyList<SpeciesFieldValueChangeDto> changes,
+        IReadOnlyList<SpeciesValidationError> errors)
+    {
+        var changesByField = changes.ToDictionary(change => change.FieldId);
+        var errorsByField = errors.ToDictionary(error => error.FieldId, error => error.Message);
+
+        EditableQuestions =
+        [
+            .. EditableQuestions.Select(question => question with
+            {
+                Fields = [.. question.Fields.Select(field => ApplyPostedValue(field, changesByField, errorsByField))]
+            })
+        ];
+    }
+
+    private static EditableFieldView ApplyPostedValue(
+        EditableFieldView field,
+        Dictionary<Guid, SpeciesFieldValueChangeDto> changesByField,
+        Dictionary<Guid, string> errorsByField)
+    {
+        errorsByField.TryGetValue(field.FieldId, out var errorMessage);
+
+        if (!changesByField.TryGetValue(field.FieldId, out var change))
+        {
+            return field with { ErrorMessage = errorMessage };
+        }
+
+        HashSet<Guid> selectedOptionIds = change.Kind switch
+        {
+            SpeciesFieldValueKind.MultiValue => change.MultiValues.ToHashSet(),
+            SpeciesFieldValueKind.List when change.ListValue is { } listValue => [listValue],
+            _ => []
+        };
+
+        return field with
+        {
+            BooleanValue = change.Kind == SpeciesFieldValueKind.Boolean ? change.BooleanValue : null,
+            TextValue = change.Kind == SpeciesFieldValueKind.Text ? change.TextValue : null,
+            Options = [.. field.Options.Select(option => option with { IsChecked = selectedOptionIds.Contains(option.Id) })],
+            ErrorMessage = errorMessage
+        };
     }
 
     private void SetCurrentSection()
