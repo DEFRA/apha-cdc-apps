@@ -1445,6 +1445,17 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
   transform: rotate(180deg);
 }
 
+/* Selected species listed below the report title, in a light grey box as on the legacy page. */
+.app-species-filter__selected {
+  display: inline-block;
+  padding: 5px 10px;
+  background-color: #f3f2f1;
+}
+
+.app-species-filter__selected[hidden] {
+  display: none;
+}
+
 /* Filters toggle ("More filters" / "Hide filters"): shows/hides the advanced search filters
    without a page reload. Reuses the app-tree__toggle-all button reset/focus styling. */
 .app-filters__toggle {

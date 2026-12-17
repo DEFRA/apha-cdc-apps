@@ -387,7 +387,9 @@
 
             if (emptyLabel) {
                 this.$status.hidden = false;
-                this.$status.textContent = `Currently selected: ${labels.length > 0 ? labels.join(', ') : emptyLabel}`;
+                const prefix = this.$status.dataset.appTreeStatusPrefix ?? 'Currently selected: ';
+
+                this.$status.textContent = `${prefix}${labels.length > 0 ? labels.join(', ') : emptyLabel}`;
 
                 return;
             }
