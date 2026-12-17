@@ -361,7 +361,7 @@ public class EditProfileQuestionsSpeciesTests
         await page.OnGetAsync(CancellationToken.None);
 
         var impact = page.Questions[1].Fields.Single(field => field.FieldId == ImpactFieldId);
-        Assert.Equal(["Mild", "Severe", "Retired and recorded"], impact.Options.Select(option => option.Text));
+        Assert.Equal(["Mild", "Severe", "Retired and recorded (inactive)"], impact.Options.Select(option => option.Text));
         Assert.DoesNotContain(impact.Options, option => option.IsChecked);
     }
 
