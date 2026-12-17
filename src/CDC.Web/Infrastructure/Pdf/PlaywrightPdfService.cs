@@ -168,7 +168,8 @@ public sealed partial class PlaywrightPdfService : IPlaywrightPdfService, IAsync
 
     private sealed record RenderPage(IBrowser Browser, IBrowserContext Context, IPage Page);
 
-    private static PagePdfOptions BuildPdfOptions(PdfRenderOptions options)
+    // Tagged, so the PDF carries its structure (headings, tables, alt text) and document language for assistive technology.
+    internal static PagePdfOptions BuildPdfOptions(PdfRenderOptions options)
     {
         var displayHeaderFooter = options.HeaderHtml is not null || options.FooterHtml is not null;
 
@@ -176,6 +177,7 @@ public sealed partial class PlaywrightPdfService : IPlaywrightPdfService, IAsync
         {
             Format = "A4",
             PrintBackground = true,
+            Tagged = true,
             Outline = options.GenerateOutline,
             PreferCSSPageSize = options.PreferCssPageSize,
             DisplayHeaderFooter = displayHeaderFooter,

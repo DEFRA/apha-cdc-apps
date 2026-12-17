@@ -39,17 +39,21 @@ public sealed class PlaywrightPdfRenderer(IConfiguration configuration) : IPdfRe
         var page = await context.NewPageAsync();
         await page.SetContentAsync(html, new PageSetContentOptions { WaitUntil = WaitUntilState.Load });
 
-        return await page.PdfAsync(new PagePdfOptions
-        {
-            Format = "A4",
-            Landscape = true,
-            PrintBackground = true,
-            DisplayHeaderFooter = true,
-            HeaderTemplate = "<span></span>",
-            FooterTemplate = FooterTemplate,
-            Margin = new Margin { Top = "15mm", Bottom = "18mm", Left = "10mm", Right = "10mm" }
-        });
+        return await page.PdfAsync(BuildPdfOptions());
     }
+
+    // Tagged, so the PDF carries its structure (headings, tables) and document language for assistive technology.
+    internal static PagePdfOptions BuildPdfOptions() => new()
+    {
+        Format = "A4",
+        Landscape = true,
+        PrintBackground = true,
+        Tagged = true,
+        DisplayHeaderFooter = true,
+        HeaderTemplate = "<span></span>",
+        FooterTemplate = FooterTemplate,
+        Margin = new Margin { Top = "15mm", Bottom = "18mm", Left = "10mm", Right = "10mm" }
+    };
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
