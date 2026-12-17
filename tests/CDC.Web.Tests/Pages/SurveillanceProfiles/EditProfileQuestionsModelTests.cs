@@ -510,7 +510,7 @@ public class EditProfileQuestionsModelTests
         await pageModel.OnGetAsync(CancellationToken.None);
 
         var field = Assert.Single(Assert.Single(pageModel.Questions).Fields);
-        Assert.Equal(["Cattle", "Goats"], field.Options.Select(option => option.Text));
+        Assert.Equal(["Cattle", "Goats (inactive)"], field.Options.Select(option => option.Text));
     }
 
     [Fact]
