@@ -215,7 +215,7 @@ public class EditProfileReviewCommentsModel(
     private string? BuildUrl(string? mode, Guid? commentId, int page) =>
         Url.Page(
             ProfileSectionTabs.PagePath(ProfileSectionTab.ReviewComments),
-            new { profileId = ProfileId, section = CurrentSection?.Id, mode, commentId, pageNumber = page, pageSize = PageSize });
+            BuildRouteValues(CurrentSection?.Id, new { mode, commentId, pageNumber = page, pageSize = PageSize }));
 
     private async Task<IActionResult?> InitialiseAsync(CancellationToken cancellationToken)
     {
@@ -487,5 +487,5 @@ public class EditProfileReviewCommentsModel(
     private RedirectToPageResult RedirectAfterChange(string notice) =>
         RedirectToPage(
             ProfileSectionTabs.PagePath(ProfileSectionTab.ReviewComments),
-            new { profileId = ProfileId, section = CurrentSection!.Id, pageSize = PageSize, result = notice });
+            BuildRouteValues(CurrentSection!.Id, new { pageSize = PageSize, result = notice }));
 }

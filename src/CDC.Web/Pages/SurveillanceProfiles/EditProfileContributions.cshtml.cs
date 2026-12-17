@@ -150,7 +150,7 @@ public class EditProfileContributionsModel(
     private string? BuildUrl(int page, string sortColumn, string sortDirection) =>
         Url.Page(
             ProfileSectionTabs.PagePath(ProfileSectionTab.Contributions),
-            new { profileId = ProfileId, section = CurrentSection?.Id, pageNumber = page, pageSize = PageSize, sortColumn, sortDirection });
+            BuildRouteValues(CurrentSection?.Id, new { pageNumber = page, pageSize = PageSize, sortColumn, sortDirection }));
 
     /// <summary>Loads the contributions, resiliently: a failure degrades to an empty table rather than failing the page.</summary>
     private async Task LoadContributionsAsync(CancellationToken cancellationToken)
