@@ -27,19 +27,19 @@
         <p class="govuk-body govuk-!-margin-bottom-1">
             @if (Model.ShowViewReportsLink && Model.CurrentVersion is not null)
             {
-                <a class="govuk-link" id="view-reports-current-@Model.SectionId" aria-labelledby="view-reports-current-@Model.SectionId a11y-for profile-title-@Model.ProfileId current-version-@Model.SectionId" asp-page="/SurveillanceProfiles/ProfileReports" asp-route-profileVersionId="@Model.CurrentVersion.VersionId">View reports</a>
+                <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileReports" asp-route-profileVersionId="@Model.CurrentVersion.VersionId">View reports<span class="govuk-visually-hidden">@Model.DescribeLinkTarget(Model.CurrentVersion)</span></a>
                 <span aria-hidden="true"> | </span>
             }
             @if (Model.CanClone)
             {
-                <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileProperties" asp-route-cloneProfileVersionId="@Model.CurrentVersion?.VersionId">Clone profile</a>
+                <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileProperties" asp-route-cloneProfileVersionId="@Model.CurrentVersion?.VersionId">Clone profile<span class="govuk-visually-hidden">@Model.DescribeLinkTarget(Model.CurrentVersion)</span></a>
                 <span aria-hidden="true"> | </span>
             }
-            <a class="govuk-link" asp-page="/SurveillanceProfiles/EditProfileQuestions" asp-route-profileId="@Model.ProfileId" asp-route-profileVersionId="@Model.CurrentVersion?.VersionId">Browse profile</a>
+            <a class="govuk-link" asp-page="/SurveillanceProfiles/EditProfileQuestions" asp-route-profileId="@Model.ProfileId" asp-route-profileVersionId="@Model.CurrentVersion?.VersionId">Browse profile<span class="govuk-visually-hidden">@Model.DescribeLinkTarget(Model.CurrentVersion)</span></a>
             @if (Model.CanClone)
             {
                 <span aria-hidden="true"> | </span>
-                <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileProperties" asp-route-cloneProfileVersionId="@Model.CurrentVersion?.VersionId" asp-route-scenario="1">Clone scenario</a>
+                <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileProperties" asp-route-cloneProfileVersionId="@Model.CurrentVersion?.VersionId" asp-route-scenario="1">Clone scenario<span class="govuk-visually-hidden">@Model.DescribeLinkTarget(Model.CurrentVersion)</span></a>
             }
         </p>
     }
@@ -88,19 +88,19 @@
                                 <p class="govuk-body govuk-!-margin-bottom-0 app-profile-card__version-actions">
                                     @if (row.ShowViewReportsLink)
                                     {
-                                        <a class="govuk-link" id="view-reports-@Model.SectionId-@row.Version.VersionId" aria-labelledby="view-reports-@Model.SectionId-@row.Version.VersionId a11y-for profile-title-@Model.ProfileId version-@Model.SectionId-@row.Version.VersionId" asp-page="/SurveillanceProfiles/ProfileReports" asp-route-profileVersionId="@row.Version.VersionId">View reports</a>
+                                        <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileReports" asp-route-profileVersionId="@row.Version.VersionId">View reports<span class="govuk-visually-hidden">@Model.DescribeLinkTarget(row.Version)</span></a>
                                         <span aria-hidden="true"> | </span>
                                     }
                                     @if (Model.CanClone)
                                     {
-                                        <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileProperties" asp-route-cloneProfileVersionId="@row.Version.VersionId">Clone profile</a>
+                                        <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileProperties" asp-route-cloneProfileVersionId="@row.Version.VersionId">Clone profile<span class="govuk-visually-hidden">@Model.DescribeLinkTarget(row.Version)</span></a>
                                         <span aria-hidden="true"> | </span>
                                     }
-                                    <a class="govuk-link" asp-page="/SurveillanceProfiles/EditProfileQuestions" asp-route-profileId="@Model.ProfileId" asp-route-profileVersionId="@row.Version.VersionId">Browse profile</a>
+                                    <a class="govuk-link" asp-page="/SurveillanceProfiles/EditProfileQuestions" asp-route-profileId="@Model.ProfileId" asp-route-profileVersionId="@row.Version.VersionId">Browse profile<span class="govuk-visually-hidden">@Model.DescribeLinkTarget(row.Version)</span></a>
                                     @if (Model.CanClone)
                                     {
                                         <span aria-hidden="true"> | </span>
-                                        <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileProperties" asp-route-cloneProfileVersionId="@row.Version.VersionId" asp-route-scenario="1">Clone scenario</a>
+                                        <a class="govuk-link" asp-page="/SurveillanceProfiles/ProfileProperties" asp-route-cloneProfileVersionId="@row.Version.VersionId" asp-route-scenario="1">Clone scenario<span class="govuk-visually-hidden">@Model.DescribeLinkTarget(row.Version)</span></a>
                                     }
                                 </p>
                             </div>
