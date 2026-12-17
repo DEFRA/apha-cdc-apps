@@ -16,6 +16,10 @@
         <div class="govuk-tabs__panel" id="profile-contributions-panel" role="tabpanel" aria-labelledby="@tabsModel.ActiveTabId" data-app-paged-region>
             <form method="get" class="govuk-!-margin-top-3 app-items-per-page">
                 <input type="hidden" name="section" value="@Model.CurrentSection.Id" />
+                @if (Model.ProfileVersionId is { } browsedVersionId)
+                {
+                    <input type="hidden" name="profileVersionId" value="@browsedVersionId" />
+                }
                 <input type="hidden" name="sortColumn" value="@Model.SortColumn" />
                 <input type="hidden" name="sortDirection" value="@Model.SortDirection" />
                 <input type="hidden" id="PageNumber" name="pageNumber" value="1" />

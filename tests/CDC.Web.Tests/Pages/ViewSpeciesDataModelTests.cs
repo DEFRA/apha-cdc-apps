@@ -1,6 +1,7 @@
 using CDC.Web.Models;
 using CDC.Web.Pages;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace CDC.Web.Tests.Pages;
 
@@ -110,6 +111,32 @@ public class ViewSpeciesDataModelTests
         var redirect = Assert.IsType<RedirectToPageResult>(result);
         Assert.Equal("/EditSpecies", redirect.PageName);
         Assert.Equal(CattleId, Assert.IsType<Guid>(redirect.RouteValues!["speciesId"]));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-a-guid")]
+    public async Task OnGetAsync_AsksForASpecies_InTheLegacyWords_WhenViewDataIsPressedWithNoneSelected(string? species)
+    {
+        var pageModel = CreatePageModel(new FakeSpeciesApiService());
+        pageModel.Species = species;
+        pageModel.ViewRequested = true;
+
+        var result = await pageModel.OnGetAsync(CancellationToken.None);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal("Please select a species to view", pageModel.SelectionErrorMessage);
+    }
+
+    [Fact]
+    public async Task OnGetAsync_ShowsNoSelectionMessage_OnTheFirstVisit()
+    {
+        var pageModel = CreatePageModel(new FakeSpeciesApiService());
+
+        await pageModel.OnGetAsync(CancellationToken.None);
+
+        Assert.Null(pageModel.SelectionErrorMessage);
     }
 
     private static ViewSpeciesDataModel CreatePageModel(FakeSpeciesApiService speciesApiService) =>

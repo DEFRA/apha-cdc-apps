@@ -188,6 +188,22 @@ public partial class SpeciesDataIntegrationTests
         Assert.DoesNotContain("data-app-tree-expanded=\"false\"", page);
     }
 
+    [Fact]
+    public async Task ViewSpeciesData_AsksForASpecies_WhenViewDataIsPressedWithNoneSelected()
+    {
+        using var factory = CreateFactory(new FakeSpeciesApiService(Species));
+        var client = await factory.SignedInClientAsync();
+
+        var first = await client.GetStringAsync("/ViewSpeciesData");
+        var submitted = await client.GetStringAsync("/ViewSpeciesData?viewRequested=true");
+
+        Assert.Contains("name=\"viewRequested\" value=\"true\"", first);
+        Assert.DoesNotContain("species-select-error", first);
+        Assert.Contains("<p class=\"govuk-error-message\" id=\"species-select-error\">", submitted);
+        Assert.Contains("Please select a species to view", submitted);
+        Assert.Contains("<title>Error: View species data", submitted);
+    }
+
     private static WebApplicationFactory<Program> CreateFactory(ISpeciesApiService fakeService) =>
         new CdcWebTestFactory().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>

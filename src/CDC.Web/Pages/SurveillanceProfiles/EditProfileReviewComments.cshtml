@@ -47,6 +47,10 @@
 
             <form method="get" class="govuk-!-margin-top-3 app-items-per-page">
                 <input type="hidden" name="section" value="@Model.CurrentSection.Id" />
+                @if (Model.ProfileVersionId is { } browsedVersionId)
+                {
+                    <input type="hidden" name="profileVersionId" value="@browsedVersionId" />
+                }
                 <input type="hidden" id="PageNumber" name="pageNumber" value="1" />
                 <div class="govuk-form-group govuk-!-margin-bottom-3 app-label-select-inline">
                     <label class="govuk-label" for="PageSize">Items per page:</label>
