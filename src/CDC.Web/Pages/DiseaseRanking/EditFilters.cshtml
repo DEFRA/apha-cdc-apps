@@ -138,8 +138,6 @@ else
                         </div>
                         <partial name="_TreeView" model="Model.SpeciesTree" />
                     </div>
-
-                    <output class="govuk-body app-tree__status" id="species-tree-status" hidden></output>
                 </fieldset>
             </div>
         </details>
@@ -149,6 +147,9 @@ else
             <span class="govuk-error-message" asp-validation-for="Input.DiseaseName"></span>
             <input class="govuk-input" asp-for="Input.DiseaseName" maxlength="500" autocomplete="off" />
         </div>
+
+        @* Outside the collapsible species filter so the selection stays visible below the report title, as in legacy. *@
+        <output class="govuk-body app-tree__status app-species-filter__selected" id="species-tree-status" data-app-tree-status-prefix="" hidden></output>
 
         <div class="govuk-form-group@(ViewData.ModelState["Input.Disease1"]?.Errors.Count > 0 ? " govuk-form-group--error" : "")">
             <fieldset class="govuk-fieldset">
