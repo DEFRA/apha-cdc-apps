@@ -1526,6 +1526,7 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
 /* D2R2 header/banner: real govuk-header, forced back to black since govuk-frontend 6.x's
    default is GOV.UK brand blue. Matches the cdc-prototype reference design exactly. */
 .govuk-header {
+  position: relative;
   background-color: #0b0c0c;
 }
 
@@ -1551,16 +1552,37 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
   border-bottom: 0;
 }
 
-/* Help icon + divider + collapsible Menu, grouped to the right of the logo */
+/* Help icon + divider + collapsible Menu, grouped to the right of the logo. Without JavaScript the menu cannot
+   collapse, so it is shown in full on its own row under the logo and Help icon (the wrapper dissolves into the header
+   row); .js-enabled, set by the inline script in _Layout, gives the compact grouped layout with the dropdown. */
 .app-header__actions {
-  display: flex;
-  align-items: center;
+  display: contents;
+}
+
+.app-header__menu {
+  order: 3;
+  flex: 0 0 100%;
 }
 
 .app-header__help-link {
   display: flex;
   align-items: center;
   padding: 10px 0;
+  order: 2;
+}
+
+.js-enabled .app-header__actions {
+  display: flex;
+  align-items: center;
+}
+
+.js-enabled .app-header__menu {
+  order: 0;
+  flex: 0 1 auto;
+}
+
+.js-enabled .app-header__help-link {
+  order: 0;
 }
 
 /* No govuk-link class, so it gets no GOV.UK focus style by default. A yellow outline keeps the
@@ -1888,11 +1910,15 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
 }
 
 .app-header__divider {
-  display: inline-block;
+  display: none;
   width: 1px;
   height: 30px;
   margin: 0 15px;
   background-color: rgba(255, 255, 255, 0.5);
+}
+
+.js-enabled .app-header__divider {
+  display: inline-block;
 }
 
 /* The Menu button reuses govuk-service-navigation's toggle styling, but is driven by our own
@@ -1909,12 +1935,33 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
 /* The panel mirrors the legacy app's navigation exactly: a full-width dropdown below the
    header, white background, one column per menu section, each with its own heading and plain
    link list. --govuk-text-colour is reset here because .govuk-header sets it to white for its
-   own dark background, which would otherwise make the section headings invisible here. */
+   own dark background, which would otherwise make the section headings invisible here.
+   Without JavaScript the panel is an ordinary block in the page. With it, the panel is a dropdown that sits in the DOM
+   straight after the Menu button (so Tab goes from the button into the menu) and is positioned against the header so it
+   still drops down across the full width. */
 .app-header__menu-panel {
   --govuk-text-colour: #0b0c0c;
   background-color: #ffffff;
   border-bottom: 1px solid #b1b4b6;
   padding: 20px 0;
+}
+
+.js-enabled .app-header__menu-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 100;
+}
+
+.js-enabled .app-header__menu-panel:not(.app-header__menu-panel--open) {
+  display: none;
+}
+
+/* Without JavaScript the panel sits inside the page-width header, so its own width container must not add margins. */
+body:not(.js-enabled) .app-header__menu-panel .govuk-width-container {
+  margin-left: 0;
+  margin-right: 0;
 }
 
 .app-header__menu-panel .govuk-grid-column-one-third + .govuk-grid-column-one-third {

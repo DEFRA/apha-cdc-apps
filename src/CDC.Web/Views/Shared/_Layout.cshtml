@@ -50,7 +50,12 @@
             {
                 <div class="app-header__actions">
                     <nav aria-label="Menu" class="app-header__menu">
-                        <button type="button" id="app-menu-toggle" class="govuk-service-navigation__toggle" aria-controls="app-menu-panel" aria-expanded="false" aria-label="Show or hide menu" data-app-menu-toggle>Menu</button>
+                        @* As the GOV.UK Design System's service navigation does: the menu links are in the page and the button that collapses them is hidden until header-menu.js unhides it, so the menu works without JavaScript. *@
+                        <button type="button" id="app-menu-toggle" class="govuk-service-navigation__toggle" aria-controls="app-menu-panel" aria-expanded="false" aria-label="Show or hide menu" data-app-menu-toggle hidden>Menu</button>
+                        @* Straight after its button, so the first Tab from the open toggle lands in the menu rather than on the Help link. *@
+                        <div id="app-menu-panel" class="app-header__menu-panel">
+                            <partial name="_HeaderMenu" />
+                        </div>
                     </nav>
                     <span class="app-header__divider" aria-hidden="true"></span>
                     <a class="app-header__help-link" asp-page="/HelpSupport/StaticReports" asp-route-UserManual="1" aria-label="Help using D2R2">
@@ -59,23 +64,17 @@
                 </div>
             }
         </div>
-        @if (!(ViewData["HideAccountBar"] as bool? ?? false))
-        {
-            <div id="app-menu-panel" class="app-header__menu-panel" hidden>
-                <partial name="_HeaderMenu" />
-            </div>
-        }
     </header>
 
     <div class="govuk-width-container">
         @if (LoadTestingStatus.IsActive)
         {
             <partial name="_LoadTestingBanner" model="LoadTestingStatus" />
+        }
         @{
             // The APHA Intranet is for staff only: a signed-in external (CIDM) user, or anyone not yet signed in, gets the logo without the link.
             var showIntranetLink = User.Identity?.IsAuthenticated == true
                 && !User.HasClaim(ExternalUserClaimTypes.AuthenticationProvider, CidmAuthenticationDefaults.AuthenticationScheme);
-        }
         }
         <div class="app-banner-row">
             @if (showIntranetLink)
