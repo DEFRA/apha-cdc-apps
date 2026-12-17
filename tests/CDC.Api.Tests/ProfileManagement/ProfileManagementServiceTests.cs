@@ -403,6 +403,110 @@ public class ProfileManagementServiceTests
         result.CanViewProfileReports.Should().BeFalse();
     }
 
+    private static readonly Guid OlderVersionId = Guid.Parse("66666666-6666-6666-6666-666666666666");
+    private static readonly Guid CurrentPublishedVersionId = Guid.Parse("77777777-7777-7777-7777-777777777777");
+
+    // A profile with a current draft, a current published version and a superseded version, as a profile in use has.
+    private void SetUpProfileWithOlderVersions()
+    {
+        var profile = ProfileManagementTestData.Profile() with
+        {
+            CurrentDraftProfileVersionId = ProfileManagementTestData.ProfileVersionId,
+            CurrentPublishedProfileVersionId = CurrentPublishedVersionId,
+            CurrentPublicVersionId = Guid.Empty
+        };
+
+        repository
+            .Setup(repo => repo.GetProfileAttributesAsync(ProfileManagementTestData.ProfileId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+        repository
+            .Setup(repo => repo.GetProfileVersionSummaryAsync(Guid.Empty, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ProfileVersionSummary?)null);
+        repository
+            .Setup(repo => repo.GetProfileVersionSummaryAsync(ProfileManagementTestData.ProfileVersionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProfileVersionSummary { VersionMajor = 8, VersionMinor = 2, IsPublished = false });
+        repository
+            .Setup(repo => repo.GetProfileVersionSummaryAsync(CurrentPublishedVersionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProfileVersionSummary { VersionMajor = 8, VersionMinor = 0, IsPublished = true });
+        repository
+            .Setup(repo => repo.GetProfileVersionSummaryAsync(OlderVersionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProfileVersionSummary
+            {
+                VersionMajor = 7,
+                VersionMinor = 2,
+                IsPublished = true,
+                EffectiveDateFrom = new DateTime(2024, 2, 15, 0, 0, 0, DateTimeKind.Utc),
+                EffectiveDateTo = new DateTime(2025, 8, 15, 0, 0, 0, DateTimeKind.Utc)
+            });
+        repository
+            .Setup(repo => repo.GetProfileStatusTypesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<ProfileStatusType>)[]);
+    }
+
+    // Browse profile on an older version offered Save on it, and loaded and saved the current draft in its place.
+    [Fact]
+    public async Task GetManageProfile_ReadsAnOlderVersionAsReadOnly_WithItsOwnDates_WhileTheProfileHasACurrentDraft()
+    {
+        SetUpProfileWithOlderVersions();
+
+        var result = await CreateService().GetManageProfileAsync(ProfileManagementTestData.ProfileId, OlderVersionId, CancellationToken.None);
+
+        result.Should().NotBeNull();
+        result.CurrentProfileVersionId.Should().Be(OlderVersionId);
+        result.CurrentVersionNumber.Should().Be("7.2");
+        result.CurrentVersionValidFrom.Should().Be(new DateTime(2024, 2, 15, 0, 0, 0, DateTimeKind.Utc));
+        result.CurrentVersionValidTo.Should().Be(new DateTime(2025, 8, 15, 0, 0, 0, DateTimeKind.Utc));
+        result.CanEditProfileSection.Should().BeFalse();
+        result.CanEditAllSections.Should().BeFalse();
+        result.EditableSectionIds.Should().BeEmpty();
+        result.CanEditAuthorReviewDates.Should().BeFalse();
+        result.CanClearProfileSection.Should().BeFalse();
+        result.CanAddReviewComments.Should().BeFalse();
+        result.CanViewProfileReports.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetManageProfile_ReadsThePublishedVersionAsReadOnly_WhileTheProfileHasACurrentDraft()
+    {
+        SetUpProfileWithOlderVersions();
+
+        var result = await CreateService().GetManageProfileAsync(ProfileManagementTestData.ProfileId, CurrentPublishedVersionId, CancellationToken.None);
+
+        result.Should().NotBeNull();
+        result.CurrentProfileVersionId.Should().Be(CurrentPublishedVersionId);
+        result.CurrentVersionIsPublished.Should().BeTrue();
+        result.CanEditProfileSection.Should().BeFalse();
+        result.CanClearProfileSection.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetManageProfile_ReadsTheCurrentDraftAsEditable_WhetherOrNotItIsNamed(bool named)
+    {
+        SetUpProfileWithOlderVersions();
+        Guid? requested = named ? ProfileManagementTestData.ProfileVersionId : null;
+
+        var result = await CreateService().GetManageProfileAsync(ProfileManagementTestData.ProfileId, requested, CancellationToken.None);
+
+        result.Should().NotBeNull();
+        result.CurrentProfileVersionId.Should().Be(ProfileManagementTestData.ProfileVersionId);
+        result.CanEditProfileSection.Should().BeTrue();
+        result.CanEditAllSections.Should().BeTrue();
+        result.CanClearProfileSection.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetManageProfile_TreatsAnEmptyVersionIdAsNoVersionNamed()
+    {
+        SetUpProfileWithOlderVersions();
+
+        var result = await CreateService().GetManageProfileAsync(ProfileManagementTestData.ProfileId, Guid.Empty, CancellationToken.None);
+
+        result.Should().NotBeNull();
+        result.CurrentProfileVersionId.Should().Be(ProfileManagementTestData.ProfileVersionId);
+    }
+
     [Fact]
     public async Task GetManageProfile_AllowsPrintingAndViewingReports_ForACurrentDraftVersion_WhenUserIsProfileEditor()
     {

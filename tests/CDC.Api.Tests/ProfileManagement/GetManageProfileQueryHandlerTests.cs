@@ -32,7 +32,7 @@ public class GetManageProfileQueryHandlerTests
         };
 
         service
-            .Setup(svc => svc.GetManageProfileAsync(ProfileManagementTestData.ProfileId, It.IsAny<CancellationToken>()))
+            .Setup(svc => svc.GetManageProfileAsync(ProfileManagementTestData.ProfileId, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(response);
 
         var result = await CreateHandler()
@@ -47,7 +47,7 @@ public class GetManageProfileQueryHandlerTests
     public async Task Handle_ReturnsNotFound_WhenTheServiceReturnsNull()
     {
         service
-            .Setup(svc => svc.GetManageProfileAsync(ProfileManagementTestData.ProfileId, It.IsAny<CancellationToken>()))
+            .Setup(svc => svc.GetManageProfileAsync(ProfileManagementTestData.ProfileId, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((GetManageProfileResponse?)null);
 
         var result = await CreateHandler()
@@ -76,7 +76,7 @@ public class GetManageProfileQueryHandlerTests
             .Callback(() => calls.Add("guard"))
             .Returns(Task.CompletedTask);
         service
-            .Setup(svc => svc.GetManageProfileAsync(ProfileManagementTestData.ProfileId, It.IsAny<CancellationToken>()))
+            .Setup(svc => svc.GetManageProfileAsync(ProfileManagementTestData.ProfileId, (Guid?)VersionId, It.IsAny<CancellationToken>()))
             .Callback(() => calls.Add("service"))
             .ReturnsAsync(response);
 
@@ -98,7 +98,7 @@ public class GetManageProfileQueryHandlerTests
             .Handle(new GetManageProfileQuery(ProfileManagementTestData.ProfileId, VersionId), CancellationToken.None);
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
-        service.Verify(svc => svc.GetManageProfileAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        service.Verify(svc => svc.GetManageProfileAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
