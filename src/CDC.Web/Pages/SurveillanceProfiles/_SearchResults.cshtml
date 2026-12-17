@@ -67,10 +67,10 @@
                 </div>
 
                 <div class="app-profile-list">
-                    <span id="a11y-for" hidden>for</span>
                     @foreach (var profile in Model.PagedResults)
                     {
                         var scenarioSections = Model.GetScenarioSections(profile);
+                        var profileName = CDC.Web.Infrastructure.ProfileTitleHtmlFormatter.ToPlainText(profile.Title);
 
                         <div class="app-profile-card govuk-!-margin-bottom-3">
                             <div class="app-profile-card__header">
@@ -78,7 +78,7 @@
                                 <p class="govuk-body govuk-!-margin-bottom-0">
                                     @if (canEditProfile)
                                     {
-                                        <a class="govuk-link" id="edit-title-@profile.Id" aria-labelledby="edit-title-@profile.Id a11y-for profile-title-@profile.Id" asp-page="/SurveillanceProfiles/EditProfileTitle" asp-route-profileId="@profile.Id">Edit Title</a>
+                                        <a class="govuk-link" asp-page="/SurveillanceProfiles/EditProfileTitle" asp-route-profileId="@profile.Id">Edit Title<span class="govuk-visually-hidden"> for @profileName</span></a>
                                     }
                                     @* With scenarios shown, Manage and Contributions are offered per scenario below, not here. *@
                                     @if (!Model.DisplayScenarios)
@@ -86,7 +86,7 @@
                                         @if (canEditProfile)
                                         {
                                             <span aria-hidden="true"> | </span>
-                                            <a class="govuk-link" asp-page="/SurveillanceProfiles/ManageProfile" asp-route-profileId="@profile.Id">Manage</a>
+                                            <a class="govuk-link" asp-page="/SurveillanceProfiles/ManageProfile" asp-route-profileId="@profile.Id">Manage<span class="govuk-visually-hidden"> for @profileName</span></a>
                                         }
                                         @if (canViewContributionsReport)
                                         {
@@ -94,7 +94,7 @@
                                             {
                                                 <span aria-hidden="true"> | </span>
                                             }
-                                            <a class="govuk-link" asp-page="/SurveillanceProfiles/ViewContributionsReport" asp-route-profileId="@profile.Id">Contributions</a>
+                                            <a class="govuk-link" asp-page="/SurveillanceProfiles/ViewContributionsReport" asp-route-profileId="@profile.Id">Contributions<span class="govuk-visually-hidden"> for @profileName</span></a>
                                         }
                                     }
                                 </p>
@@ -128,7 +128,11 @@
                                 <div class="@(Model.DisplayScenarios ? "govuk-!-margin-left-6 govuk-!-margin-bottom-4" : null)">
                                     @for (var index = 0; index < scenario.Groups.Count; index++)
                                     {
-                                        var card = scenario.Groups[index] with { CanClone = canCreateProfile };
+                                        var card = scenario.Groups[index] with
+                                        {
+                                            CanClone = canCreateProfile,
+                                            ProfileName = Model.DisplayScenarios ? $"{profileName} ({CDC.Web.Infrastructure.ProfileTitleHtmlFormatter.ToPlainText(scenario.Title)})" : profileName
+                                        };
 
                                         <div class="@(index > 0 ? "govuk-!-margin-top-1" : string.Empty)">
                                             <partial name="_ProfileVersionGroupCard" model="card" />

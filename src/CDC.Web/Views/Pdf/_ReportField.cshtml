@@ -14,7 +14,7 @@
         <ul class="rpt-options">
             @foreach (var option in Model.Options)
             {
-                <li><span class="rpt-checkbox @(option.Selected ? "rpt-checkbox--selected" : string.Empty)"></span><span>@ProfileTitleHtmlFormatter.Format(option.Text)</span></li>
+                <li><span class="rpt-checkbox @(option.Selected ? "rpt-checkbox--selected" : string.Empty)"></span><span>@ProfileTitleHtmlFormatter.Format(option.Text)</span>@if (option.Selected){<span> (selected)</span>}</li>
             }
         </ul>
         break;

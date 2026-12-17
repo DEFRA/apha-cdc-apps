@@ -253,6 +253,37 @@ public class LandingExternalAuthSmokeTests : IClassFixture<CdcWebTestFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    // The Help link used to sit between the Menu button and the menu it opens, so Tab from the button skipped past the menu (WCAG 2.4.3).
+    [Fact]
+    public async Task Header_PutsTheMenuStraightAfterTheMenuButton_AheadOfTheHelpLink_AndHasNoLogoTooltip()
+    {
+        var client = await _factory.SignedInClientAsync();
+
+        var body = await client.GetStringAsync("/Landing/Internal");
+
+        var toggle = body.IndexOf("id=\"app-menu-toggle\"", StringComparison.Ordinal);
+        var panel = body.IndexOf("id=\"app-menu-panel\"", StringComparison.Ordinal);
+        var help = body.IndexOf("class=\"app-header__help-link\"", StringComparison.Ordinal);
+        Assert.True(toggle >= 0 && toggle < panel && panel < help);
+        // The menu is in the page and only the button is hidden, so it still works without JavaScript; header-menu.js collapses it.
+        Assert.Matches("<button[^>]*id=\"app-menu-toggle\"[^>]*\\shidden>", body);
+        Assert.DoesNotMatch("<div id=\"app-menu-panel\"[^>]*\\shidden", body);
+        Assert.DoesNotContain("role=\"tooltip\"", body);
+        Assert.Contains("href=\"https://defra.sharepoint.com/sites/APHAIntranet\"", body);
+        Assert.Contains("alt=\"Animal and Plant Health Agency (APHA Intranet)\"", body);
+    }
+
+    [Fact]
+    public async Task Header_ShowsTheApahLogoWithoutTheIntranetLink_ToAnExternalUser()
+    {
+        var client = await _factory.SignedInExternalClientAsync();
+
+        var body = await client.GetStringAsync("/Landing/External");
+
+        Assert.DoesNotContain("APHAIntranet", body);
+        Assert.Contains("alt=\"Animal and Plant Health Agency\"", body);
+    }
+
     [Fact]
     public async Task External_ListsThePopularLinksAndHelpUsingD2R2_BelowTheWelcome()
     {

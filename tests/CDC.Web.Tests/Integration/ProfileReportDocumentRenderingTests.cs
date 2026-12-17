@@ -71,7 +71,7 @@ public class ProfileReportDocumentRenderingTests : IClassFixture<CdcWebTestFacto
 
         var html = await RenderAsync(ProfileReportDocuments.BuildFullProfile(content, Guid.Empty, []));
 
-        Assert.Contains("<li><span class=\"rpt-checkbox rpt-checkbox--selected\"></span><span>Yes</span></li>", html);
+        Assert.Contains("<li><span class=\"rpt-checkbox rpt-checkbox--selected\"></span><span>Yes</span><span> (selected)</span></li>", html);
         Assert.Contains("<li><span class=\"rpt-checkbox \"></span><span>No <em>x</em></span></li>", html);
         Assert.Contains("<p class=\"rpt-no-data\">- No data has been entered -</p>", html);
     }

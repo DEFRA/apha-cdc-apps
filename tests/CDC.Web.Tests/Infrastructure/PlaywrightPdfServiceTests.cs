@@ -45,6 +45,13 @@ public class PlaywrightPdfServiceTests
     }
 
     [Fact]
+    public void BuildPdfOptions_TagsThePdf_SoItHasStructureAndALanguage()
+    {
+        Assert.True(PlaywrightPdfService.BuildPdfOptions(new PdfRenderOptions()).Tagged);
+        Assert.True(CDC.Web.Infrastructure.PlaywrightPdfRenderer.BuildPdfOptions().Tagged);
+    }
+
+    [Fact]
     public async Task DisposeAsync_CompletesWhenNoBrowserWasStarted()
     {
         var service = CreateService();

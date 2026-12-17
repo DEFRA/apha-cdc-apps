@@ -15,6 +15,15 @@ html {
   max-width: 1200px;
 }
 
+/* GOV.UK stops using side margins at 1020px, but with the container widened to 1200px it only reaches full width at 1260px.
+   Between the two the margins collapse to 0 and the footer's grid row (which has -15px margins) overflows the page sideways (SC 1.4.10). */
+@media (min-width: 1020px) and (max-width: 1259.98px) {
+  .govuk-width-container {
+    margin-left: 30px;
+    margin-right: 30px;
+  }
+}
+
 /* GOV.UK Design System "Back to top" footer link; not bundled in this govuk-frontend CSS build. */
 .govuk-back-to-top-link {
   display: inline-flex;
@@ -1528,6 +1537,7 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
 /* D2R2 header/banner: real govuk-header, forced back to black since govuk-frontend 6.x's
    default is GOV.UK brand blue. Matches the cdc-prototype reference design exactly. */
 .govuk-header {
+  position: relative;
   background-color: #0b0c0c;
 }
 
@@ -1553,16 +1563,37 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
   border-bottom: 0;
 }
 
-/* Help icon + divider + collapsible Menu, grouped to the right of the logo */
+/* Help icon + divider + collapsible Menu, grouped to the right of the logo. Without JavaScript the menu cannot
+   collapse, so it is shown in full on its own row under the logo and Help icon (the wrapper dissolves into the header
+   row); .js-enabled, set by the inline script in _Layout, gives the compact grouped layout with the dropdown. */
 .app-header__actions {
-  display: flex;
-  align-items: center;
+  display: contents;
+}
+
+.app-header__menu {
+  order: 3;
+  flex: 0 0 100%;
 }
 
 .app-header__help-link {
   display: flex;
   align-items: center;
   padding: 10px 0;
+  order: 2;
+}
+
+.js-enabled .app-header__actions {
+  display: flex;
+  align-items: center;
+}
+
+.js-enabled .app-header__menu {
+  order: 0;
+  flex: 0 1 auto;
+}
+
+.js-enabled .app-header__help-link {
+  order: 0;
 }
 
 /* No govuk-link class, so it gets no GOV.UK focus style by default. A yellow outline keeps the
@@ -1890,11 +1921,15 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
 }
 
 .app-header__divider {
-  display: inline-block;
+  display: none;
   width: 1px;
   height: 30px;
   margin: 0 15px;
   background-color: rgba(255, 255, 255, 0.5);
+}
+
+.js-enabled .app-header__divider {
+  display: inline-block;
 }
 
 /* The Menu button reuses govuk-service-navigation's toggle styling, but is driven by our own
@@ -1911,12 +1946,33 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
 /* The panel mirrors the legacy app's navigation exactly: a full-width dropdown below the
    header, white background, one column per menu section, each with its own heading and plain
    link list. --govuk-text-colour is reset here because .govuk-header sets it to white for its
-   own dark background, which would otherwise make the section headings invisible here. */
+   own dark background, which would otherwise make the section headings invisible here.
+   Without JavaScript the panel is an ordinary block in the page. With it, the panel is a dropdown that sits in the DOM
+   straight after the Menu button (so Tab goes from the button into the menu) and is positioned against the header so it
+   still drops down across the full width. */
 .app-header__menu-panel {
   --govuk-text-colour: #0b0c0c;
   background-color: #ffffff;
   border-bottom: 1px solid #b1b4b6;
   padding: 20px 0;
+}
+
+.js-enabled .app-header__menu-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 100;
+}
+
+.js-enabled .app-header__menu-panel:not(.app-header__menu-panel--open) {
+  display: none;
+}
+
+/* Without JavaScript the panel sits inside the page-width header, so its own width container must not add margins. */
+body:not(.js-enabled) .app-header__menu-panel .govuk-width-container {
+  margin-left: 0;
+  margin-right: 0;
 }
 
 .app-header__menu-panel .govuk-grid-column-one-third + .govuk-grid-column-one-third {
@@ -1974,45 +2030,6 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
   outline-offset: 0;
   background-color: #ffdd00;
   box-shadow: none;
-}
-
-/* Reusable tooltip. Shown on hover and on keyboard focus; dismissed with Escape via
-   tooltip.js adding .app-tooltip--dismissed. Meets WCAG 2.2 SC 1.4.13 (hoverable because the
-   tooltip sits inside the hover area of .app-tooltip, persistent, and dismissable). */
-.app-tooltip {
-  position: relative;
-  display: inline-flex;
-  max-width: 100%;
-}
-
-.app-tooltip__content {
-  display: none;
-  position: absolute;
-  /* Overridden by tooltip.js to track the pointer; the defaults place the tooltip below the
-     trigger, which is what keyboard focus uses. */
-  top: var(--app-tooltip-y, 100%);
-  left: var(--app-tooltip-x, 0);
-  z-index: 100;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: min(680px, calc(100vw - 30px));
-  overflow-wrap: anywhere;
-  padding: 10px 15px;
-  background-color: #ffffff;
-  border: 1px solid #0b0c0c;
-  color: #0b0c0c;
-  font-family: "GDS Transport", arial, sans-serif;
-  font-size: 16px;
-  line-height: 1.25;
-}
-
-.app-tooltip:hover .app-tooltip__content,
-.app-tooltip:focus-within .app-tooltip__content {
-  display: block;
-}
-
-.app-tooltip--dismissed .app-tooltip__content {
-  display: none;
 }
 
 /* Home page: brand logo in the right-hand "Quick links" column */
