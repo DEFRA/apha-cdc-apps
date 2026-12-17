@@ -120,8 +120,34 @@
             return row;
         }
 
-        // Writes the panel's answers to the row being edited, which joins the table when it is a new one. An answer the user did not change is
-        // written as it was held, so that it is neither lost nor altered.
+        // The answers OK would write to the row being edited. An answer the user did not change is written as it was held, so that it is
+        // neither lost nor altered.
+        function pendingWrites() {
+            if (!current || !canEdit) {
+                return [];
+            }
+
+            var edited = current;
+
+            return wrappers().filter(function (wrapper) {
+                return fields.isEditable(wrapper);
+            }).map(function (wrapper) {
+                var fieldId = fields.fieldId(wrapper);
+
+                return { wrapper: wrapper, fieldId: fieldId, value: edited.changed[fieldId] ? fields.read(wrapper) : storedValue(edited.row, fieldId) };
+            });
+        }
+
+        // Whether the open panel holds an answer the row does not, which leaving the page would lose.
+        function hasPendingChanges() {
+            var row = current?.row;
+
+            return pendingWrites().some(function (write) {
+                return write.value !== storedValue(row, write.fieldId);
+            });
+        }
+
+        // Writes the panel's answers to the row being edited, which joins the table when it is a new one.
         function apply() {
             if (!current || !canEdit) {
                 return;
@@ -129,13 +155,8 @@
 
             var edited = current;
 
-            wrappers().filter(function (wrapper) {
-                return fields.isEditable(wrapper);
-            }).forEach(function (wrapper) {
-                var fieldId = fields.fieldId(wrapper);
-                var value = edited.changed[fieldId] ? fields.read(wrapper) : storedValue(edited.row, fieldId);
-
-                store(edited.row, fieldId, value, fields.summaryText(wrapper, value));
+            pendingWrites().forEach(function (write) {
+                store(edited.row, write.fieldId, write.value, fields.summaryText(write.wrapper, write.value));
             });
 
             if (!edited.row.isConnected) {
@@ -253,6 +274,13 @@
         var form = root.closest('form');
         if (form) {
             form.addEventListener('submit', apply);
+
+            // Asked by unsaved-changes.js before a link leaves the page, as the open panel's controls are not posted.
+            form.addEventListener('app:pending-changes', function (event) {
+                if (hasPendingChanges()) {
+                    event.preventDefault();
+                }
+            });
         }
     }
 

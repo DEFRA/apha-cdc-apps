@@ -414,6 +414,69 @@ describe('question-rows', () => {
     });
   });
 
+  describe('leaving the page with the panel open', () => {
+    // As unsaved-changes.js asks before a link leaves the page: true when the panel holds a change OK has not written to the form.
+    const pending = () => !get('form').dispatchEvent(new CustomEvent('app:pending-changes', { cancelable: true }));
+
+    it('says there is no pending change when no panel is open', () => {
+      expect(pending()).toBe(false);
+    });
+
+    it('says there is no pending change when a row is open but nothing was changed in it', () => {
+      edit('r1').click();
+
+      expect(pending()).toBe(false);
+    });
+
+    it('says there is a pending change when an answer of the open row was changed', () => {
+      edit('r1').click();
+      type(get('project-input'), 'Typed but not OK\'d');
+
+      expect(pending()).toBe(true);
+    });
+
+    it('says there is no pending change when the answer was changed and put back', () => {
+      edit('r1').click();
+      type(get('project-input'), 'Other');
+      type(get('project-input'), 'Clinical project');
+
+      expect(pending()).toBe(false);
+    });
+
+    it('says there is a pending change when an answer was given to a row being added, but not when the new row is still blank', () => {
+      get('add').click();
+
+      expect(pending()).toBe(false);
+
+      type(get('project-input'), 'A new project');
+
+      expect(pending()).toBe(true);
+    });
+
+    it('says there is no pending change once OK or Cancel has closed the panel', () => {
+      edit('r1').click();
+      type(get('project-input'), 'Renamed');
+      get('ok').click();
+
+      expect(pending()).toBe(false);
+
+      edit('r2').click();
+      type(get('project-input'), 'Dropped');
+      get('cancel').click();
+
+      expect(pending()).toBe(false);
+    });
+
+    it('never says there is a pending change for a user who cannot edit the section', async () => {
+      page({ canEdit: false });
+      await load();
+      edit('r1').click();
+      type(get('project-input'), 'Other');
+
+      expect(pending()).toBe(false);
+    });
+  });
+
   describe('a user who cannot edit the section', () => {
     beforeEach(async () => {
       page({ canEdit: false });
