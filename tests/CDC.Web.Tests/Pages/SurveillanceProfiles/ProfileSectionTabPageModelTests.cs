@@ -116,6 +116,23 @@ public class ProfileSectionTabPageModelTests
             pageModel.BuildPrintUrl(EpidemiologySectionId));
     }
 
+    [Fact]
+    public async Task BuildTabs_KeepsTheBrowsedVersion_InEveryTabSectionPaginationAndPrintLink()
+    {
+        var versionId = Guid.NewGuid();
+        var pageModel = CreatePageModel(DraftProfile());
+        pageModel.ProfileVersionId = versionId;
+        await pageModel.OnGetAsync(CancellationToken.None);
+
+        var tabs = pageModel.BuildTabs("NavigateTab");
+
+        Assert.Equal($"/SurveillanceProfiles/EditProfileReviewComments?profileId={ProfileId}&section={SummarySectionId}&profileVersionId={versionId}", tabs.Tabs[3].Url);
+        Assert.Equal($"/SurveillanceProfiles/EditProfileReferences?profileId={ProfileId}&section={SummarySectionId}&profileVersionId={versionId}&handler=NavigateTab", tabs.SubmitUrl);
+        Assert.Equal($"/SurveillanceProfiles/EditProfileQuestions?profileId={ProfileId}&section={EpidemiologySectionId}&profileVersionId={versionId}", pageModel.BuildSectionUrl(EpidemiologySectionId));
+        Assert.Equal($"/SurveillanceProfiles/EditProfileReferences?profileId={ProfileId}&section={EpidemiologySectionId}&profileVersionId={versionId}", pageModel.BuildPaginationUrl(EpidemiologySectionId));
+        Assert.Equal($"/SurveillanceProfiles/ViewProfilePrintVersion?profileId={ProfileId}&section={EpidemiologySectionId}&profileVersionId={versionId}", pageModel.BuildPrintUrl(EpidemiologySectionId));
+    }
+
     [Theory]
     [InlineData(DraftSummaryReport.SummaryProfile, "SummaryProfile")]
     [InlineData(DraftSummaryReport.SummaryPrioritisation, "SummaryPrioritisation")]

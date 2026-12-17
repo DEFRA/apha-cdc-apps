@@ -46,6 +46,10 @@ public class ViewProfilePrintVersionModel(
     [BindProperty(SupportsGet = true)]
     public Guid? Section { get; set; }
 
+    /// <summary>Gets or sets the version to print, bound from the query string; the profile's current version is printed when it is missing.</summary>
+    [BindProperty(SupportsGet = true)]
+    public Guid? ProfileVersionId { get; set; }
+
     /// <summary>Gets the message shown when the PDF could not be produced, otherwise <see langword="null"/>.</summary>
     public string? ErrorMessage { get; private set; }
 
@@ -64,7 +68,7 @@ public class ViewProfilePrintVersionModel(
 
         try
         {
-            profile = await apiClient.GetManageProfileAsync(ProfileId, cancellationToken);
+            profile = await apiClient.GetManageProfileAsync(ProfileId, ProfileVersionId, cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or NotSupportedException)
         {

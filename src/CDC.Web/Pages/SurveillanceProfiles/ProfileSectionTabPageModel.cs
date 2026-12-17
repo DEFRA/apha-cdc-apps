@@ -4,6 +4,7 @@ using CDC.Web.Infrastructure;
 using CDC.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Routing;
 
 namespace CDC.Web.Pages.SurveillanceProfiles;
 
@@ -39,8 +40,9 @@ public abstract class ProfileSectionTabPageModel(
     public Guid? Section { get; set; }
 
     /// <summary>Gets or sets the version the user asked to browse, bound from the querystring of a version's "Browse profile" link on
-    /// the search page. CDC.Api refuses a draft the user may not read, as the legacy page did; the page itself shows the profile's
-    /// current version. Read from the query only, as the forms post a <c>profileVersionId</c> of their own.</summary>
+    /// the search page; the profile's current version when it is missing. CDC.Api refuses a draft the user may not read, as the legacy
+    /// page did. Every tab, section and print link keeps it, as the legacy links kept <c>ProfileVersionId</c>, so an older version stays
+    /// on screen and read-only. Read from the query only, as the forms post a <c>profileVersionId</c> of their own.</summary>
     [FromQuery]
     [BindProperty(SupportsGet = true)]
     public Guid? ProfileVersionId { get; set; }
@@ -208,21 +210,21 @@ public abstract class ProfileSectionTabPageModel(
     /// <param name="sectionId">The section.</param>
     /// <returns>The section's Questions page URL.</returns>
     public string? BuildSectionUrl(Guid sectionId) =>
-        Url.Page(ProfileSectionTabs.PagePath(ProfileSectionTab.Questions), new { profileId = ProfileId, section = sectionId });
+        Url.Page(ProfileSectionTabs.PagePath(ProfileSectionTab.Questions), BuildRouteValues(sectionId));
 
     /// <summary>Builds the URL a previous/next pagination link opens. Legacy <c>SectionPagination.TargetUrl</c> keeps
     /// the user on the tab they are on.</summary>
     /// <param name="sectionId">The section.</param>
     /// <returns>The same tab's page URL for that section.</returns>
     public string? BuildPaginationUrl(Guid sectionId) =>
-        Url.Page(ProfileSectionTabs.PagePath(ActiveTab), new { profileId = ProfileId, section = sectionId });
+        Url.Page(ProfileSectionTabs.PagePath(ActiveTab), BuildRouteValues(sectionId));
 
     /// <summary>Builds the URL that downloads the print version of the profile, which the legacy page opened with
     /// <c>window.open('ShowProfilePrintVersion.aspx?...')</c>.</summary>
     /// <param name="sectionId">The one section to print, or <see langword="null"/> to print the full profile.</param>
     /// <returns>The print page URL.</returns>
     public string? BuildPrintUrl(Guid? sectionId = null) =>
-        this.BuildPrintVersionUrl(ProfileId, sectionId);
+        this.BuildPrintVersionUrl(ProfileId, sectionId, ProfileVersionId);
 
     /// <summary>Builds the URL that downloads one of the summary reports of the profile's current draft, which the legacy page opened
     /// as <c>ShowDraftSummaryProfileReport.aspx</c> or <c>ShowDraftSummaryPrioritisationReport.aspx</c>.</summary>
@@ -244,15 +246,37 @@ public abstract class ProfileSectionTabPageModel(
             .Select(tab => new ProfileSectionTabItem(
                 tab,
                 tab == ProfileSectionTab.Questions ? ProfileSectionTabs.FormatShortName(section.ShortName) : ProfileSectionTabs.Text(tab),
-                Url.Page(ProfileSectionTabs.PagePath(tab), new { profileId = ProfileId, section = section.Id }),
+                Url.Page(ProfileSectionTabs.PagePath(tab), BuildRouteValues(section.Id)),
                 tab == ActiveTab))
             .ToList();
 
         var submitUrl = submitHandler is null
             ? null
-            : Url.Page(ProfileSectionTabs.PagePath(ActiveTab), submitHandler, new { profileId = ProfileId, section = section.Id });
+            : Url.Page(ProfileSectionTabs.PagePath(ActiveTab), submitHandler, BuildRouteValues(section.Id));
 
         return new ProfileSectionTabsViewModel(tabs, submitUrl, panelId);
+    }
+
+    /// <summary>Builds the route values of a link to a tab or section of this profile, with the version being browsed when the user
+    /// asked for one.</summary>
+    /// <param name="sectionId">The section, or <see langword="null"/> for none.</param>
+    /// <param name="values">Any other route values, or <see langword="null"/>.</param>
+    /// <returns>The route values.</returns>
+    protected internal RouteValueDictionary BuildRouteValues(Guid? sectionId, object? values = null)
+    {
+        var routeValues = new RouteValueDictionary { ["profileId"] = ProfileId, ["section"] = sectionId };
+
+        foreach (var (key, value) in new RouteValueDictionary(values))
+        {
+            routeValues[key] = value;
+        }
+
+        if (ProfileVersionId is { } profileVersionId)
+        {
+            routeValues["profileVersionId"] = profileVersionId;
+        }
+
+        return routeValues;
     }
 
     /// <summary>

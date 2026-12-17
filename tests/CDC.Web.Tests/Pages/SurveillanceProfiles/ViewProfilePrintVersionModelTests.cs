@@ -42,6 +42,20 @@ public class ViewProfilePrintVersionModelTests
     }
 
     [Fact]
+    public async Task OnGetAsync_PrintsTheVersionBeingBrowsed_WhenTheLinkNamesOne()
+    {
+        var olderDraftId = Guid.NewGuid();
+        var apiClient = ApiClientFor(PrintableDraft() with { CurrentProfileVersionId = olderDraftId });
+        var reports = ReportsWith(TwoSectionContent());
+        var page = CreatePage(apiClient: apiClient, reports: reports);
+        page.ProfileVersionId = olderDraftId;
+
+        Assert.IsType<FileContentResult>(await page.OnGetAsync(CancellationToken.None));
+        Assert.Equal(olderDraftId, apiClient.LastManageProfileVersionId);
+        Assert.Equal(olderDraftId, reports.RequestedContentVersionId);
+    }
+
+    [Fact]
     public async Task OnGetAsync_PrintsOnlyTheRequestedSection_WithoutAFrontPage()
     {
         var content = TwoSectionContent();

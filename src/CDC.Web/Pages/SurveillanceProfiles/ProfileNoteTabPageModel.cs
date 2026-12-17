@@ -115,13 +115,7 @@ public abstract class ProfileNoteTabPageModel(
     /// <returns>The page URL.</returns>
     internal string? BuildNoteUrl(ProfileNoteEditor target, string? mode, Guid? noteId, ProfileNoteListState targetList)
     {
-        var values = new RouteValueDictionary
-        {
-            ["profileId"] = ProfileId,
-            ["section"] = CurrentSection?.Id,
-            ["mode"] = mode,
-            ["noteId"] = noteId
-        };
+        var values = BuildRouteValues(CurrentSection?.Id, new { mode, noteId });
 
         if (Editors.Count > 1 && (mode is not null || noteId is not null))
         {
@@ -139,6 +133,11 @@ public abstract class ProfileNoteTabPageModel(
     internal IEnumerable<KeyValuePair<string, string>> BuildStateFields(ProfileNoteEditor? exceptPagingOf)
     {
         yield return new("section", CurrentSection!.Id.ToString());
+
+        if (ProfileVersionId is { } profileVersionId)
+        {
+            yield return new("profileVersionId", profileVersionId.ToString());
+        }
 
         foreach (var editor in Editors)
         {
@@ -225,7 +224,7 @@ public abstract class ProfileNoteTabPageModel(
     /// <summary>Redirects after a successful change (Post-Redirect-Get), so a refresh cannot repeat it. The paging and sort of every table are kept.</summary>
     private RedirectToPageResult RedirectAfterChange(ProfileNoteEditor editor, string notice)
     {
-        var values = new RouteValueDictionary { ["profileId"] = ProfileId, ["section"] = CurrentSection!.Id };
+        var values = BuildRouteValues(CurrentSection!.Id);
 
         if (Editors.Count > 1)
         {

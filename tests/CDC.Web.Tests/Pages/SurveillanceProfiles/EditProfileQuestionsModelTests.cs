@@ -1757,6 +1757,19 @@ public class EditProfileQuestionsModelTests
     }
 
     [Fact]
+    public async Task OnPostNavigateTabAsync_StaysOnTheVersionBeingBrowsed()
+    {
+        var olderDraftId = Guid.NewGuid();
+        var (pageModel, _) = CreateNavigatingPageModel(Profile(olderDraftId) with { CanViewReviewComments = true });
+        pageModel.ProfileVersionId = olderDraftId;
+
+        var result = await pageModel.OnPostNavigateTabAsync(olderDraftId, "ReviewComments", null, CancellationToken.None);
+
+        var redirect = Assert.IsType<RedirectToPageResult>(result);
+        Assert.Equal(olderDraftId, redirect.RouteValues!["profileVersionId"]);
+    }
+
+    [Fact]
     public async Task OnPostNavigateTabAsync_StaysOnThePage_WhenTheAnswersAreInvalid()
     {
         var (pageModel, service) = CreateNavigatingPageModel(
@@ -1904,6 +1917,19 @@ public class EditProfileQuestionsModelTests
 
         Assert.IsType<RedirectToPageResult>(result);
         Assert.Equal(0, service.SaveProfileVersionSectionCallCount);
+    }
+
+    [Fact]
+    public async Task OnPostNavigateSectionAsync_StaysOnTheVersionBeingBrowsed()
+    {
+        var olderDraftId = Guid.NewGuid();
+        var (pageModel, _) = CreateSectionNavigatingPageModel(Profile(olderDraftId));
+        pageModel.ProfileVersionId = olderDraftId;
+
+        var result = await pageModel.OnPostNavigateSectionAsync(olderDraftId, NextSectionId, null, CancellationToken.None);
+
+        var redirect = Assert.IsType<RedirectToPageResult>(result);
+        Assert.Equal(olderDraftId, redirect.RouteValues!["profileVersionId"]);
     }
 
     [Fact]

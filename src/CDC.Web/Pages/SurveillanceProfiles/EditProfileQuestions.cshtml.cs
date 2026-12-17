@@ -89,7 +89,7 @@ public class EditProfileQuestionsModel(
         IsReady && CanEditProfileSection
             ? new SectionNavSubmit(
                 FormId,
-                Url.Page(ProfileSectionTabs.PagePath(ProfileSectionTab.Questions), "NavigateSection", new { profileId = ProfileId, section = CurrentSection!.Id })!)
+                Url.Page(ProfileSectionTabs.PagePath(ProfileSectionTab.Questions), "NavigateSection", BuildRouteValues(CurrentSection!.Id))!)
             : null;
 
     /// <summary>Gets a value indicating whether every question opens collapsed. The legacy panels opened collapsed whenever the page was
@@ -158,7 +158,7 @@ public class EditProfileQuestionsModel(
         }
 
         return CanViewAllRevisionDates && CurrentSection is { } section
-            ? Url.Page(ProfileSectionTabs.PagePath(ProfileSectionTab.AllRevisionDates), new { profileId = ProfileId, section = section.Id })
+            ? Url.Page(ProfileSectionTabs.PagePath(ProfileSectionTab.AllRevisionDates), BuildRouteValues(section.Id))
             : null;
     }
 
@@ -359,7 +359,7 @@ public class EditProfileQuestionsModel(
             return Page();
         }
 
-        return RedirectToPage(ProfileSectionTabs.PagePath(target), new { profileId = ProfileId, section = CurrentSection!.Id });
+        return RedirectToPage(ProfileSectionTabs.PagePath(target), BuildRouteValues(CurrentSection!.Id));
     }
 
     /// <summary>
@@ -387,7 +387,7 @@ public class EditProfileQuestionsModel(
             return Page();
         }
 
-        return RedirectToPage(ProfileSectionTabs.PagePath(ProfileSectionTab.Questions), new { profileId = ProfileId, section = targetSection });
+        return RedirectToPage(ProfileSectionTabs.PagePath(ProfileSectionTab.Questions), BuildRouteValues(targetSection));
     }
 
     /// <summary>Saves the submitted answers and reloads the page's answers; reports a rejected value, a concurrent edit or a
