@@ -71,20 +71,25 @@
         @if (LoadTestingStatus.IsActive)
         {
             <partial name="_LoadTestingBanner" model="LoadTestingStatus" />
+        @{
+            // The APHA Intranet is for staff only: a signed-in external (CIDM) user, or anyone not yet signed in, gets the logo without the link.
+            var showIntranetLink = User.Identity?.IsAuthenticated == true
+                && !User.HasClaim(ExternalUserClaimTypes.AuthenticationProvider, CidmAuthenticationDefaults.AuthenticationScheme);
+        }
         }
         <div class="app-banner-row">
-            <span class="app-tooltip" data-module="app-tooltip">
+            @if (showIntranetLink)
+            {
                 <a class="app-banner-row__logo-link"
                    href="https://defra.sharepoint.com/sites/APHAIntranet"
-                   rel="noopener noreferrer"
-                   aria-label="Animal and Plant Health Agency - go to the APHA Intranet"
-                   aria-describedby="apha-logo-tooltip">
-                    <img class="app-banner-row__logo" src="~/assets/images/apha-logo-dark.png" alt="" />
+                   rel="noopener noreferrer">
+                    <img class="app-banner-row__logo" src="~/assets/images/apha-logo-dark.png" alt="Animal and Plant Health Agency (APHA Intranet)" />
                 </a>
-                <span class="app-tooltip__content" id="apha-logo-tooltip" role="tooltip">
-                    This is the Animal &amp; Plant Health Agency logo, this is hyperlinked to navigate you towards the APHA Intranet (https://defra.sharepoint.com/sites/APHAIntranet)
-                </span>
-            </span>
+            }
+            else
+            {
+                <img class="app-banner-row__logo" src="~/assets/images/apha-logo-dark.png" alt="Animal and Plant Health Agency" />
+            }
             @if (!(ViewData["HideAccountBar"] as bool? ?? false) && User.Identity?.IsAuthenticated == true)
             {
                 var isExternalUser = User.HasClaim(ExternalUserClaimTypes.AuthenticationProvider, CidmAuthenticationDefaults.AuthenticationScheme);

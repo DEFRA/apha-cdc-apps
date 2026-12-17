@@ -1974,45 +1974,6 @@ details[open] > .app-species-filter__toggle .app-species-filter__icon svg {
   box-shadow: none;
 }
 
-/* Reusable tooltip. Shown on hover and on keyboard focus; dismissed with Escape via
-   tooltip.js adding .app-tooltip--dismissed. Meets WCAG 2.2 SC 1.4.13 (hoverable because the
-   tooltip sits inside the hover area of .app-tooltip, persistent, and dismissable). */
-.app-tooltip {
-  position: relative;
-  display: inline-flex;
-  max-width: 100%;
-}
-
-.app-tooltip__content {
-  display: none;
-  position: absolute;
-  /* Overridden by tooltip.js to track the pointer; the defaults place the tooltip below the
-     trigger, which is what keyboard focus uses. */
-  top: var(--app-tooltip-y, 100%);
-  left: var(--app-tooltip-x, 0);
-  z-index: 100;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: min(680px, calc(100vw - 30px));
-  overflow-wrap: anywhere;
-  padding: 10px 15px;
-  background-color: #ffffff;
-  border: 1px solid #0b0c0c;
-  color: #0b0c0c;
-  font-family: "GDS Transport", arial, sans-serif;
-  font-size: 16px;
-  line-height: 1.25;
-}
-
-.app-tooltip:hover .app-tooltip__content,
-.app-tooltip:focus-within .app-tooltip__content {
-  display: block;
-}
-
-.app-tooltip--dismissed .app-tooltip__content {
-  display: none;
-}
-
 /* Home page: brand logo in the right-hand "Quick links" column */
 .app-home__side-logo {
   max-width: 220px;
