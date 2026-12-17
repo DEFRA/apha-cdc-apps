@@ -151,7 +151,7 @@ public partial class SpeciesDataIntegrationTests
 
         var body = await PostAsync(client, "EditData", new Dictionary<string, string>());
 
-        Assert.Contains("Select a species or species group to edit.", body);
+        Assert.Contains("Please select a species to edit", body);
     }
 
     [Fact]
@@ -307,7 +307,7 @@ public partial class SpeciesDataIntegrationTests
 
         var body = await PostAsync(client, "EditNameParent", new Dictionary<string, string>());
 
-        Assert.Contains("Select a species or species group to edit.", body);
+        Assert.Contains("Please select a species to edit", body);
     }
 
     [Fact]

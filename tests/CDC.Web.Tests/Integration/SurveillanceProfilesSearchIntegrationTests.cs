@@ -76,8 +76,8 @@ public class SurveillanceProfilesSearchIntegrationTests
     {
         var body = await GetResultsPartialAsync(isProfileEditor: true, isPolicyProfileUser: false);
 
-        Assert.Contains($"href=\"/SurveillanceProfiles/EditProfileTitle/{ProfileId}\">Edit Title</a>", body);
-        Assert.Contains(">Manage</a>", body);
+        Assert.Contains($"href=\"/SurveillanceProfiles/EditProfileTitle/{ProfileId}\">Edit Title<span class=\"govuk-visually-hidden\"> for Bovine tuberculosis</span></a>", body);
+        Assert.Contains(">Manage<span class=\"govuk-visually-hidden\"> for Bovine tuberculosis</span></a>", body);
     }
 
     [Theory]
@@ -90,7 +90,7 @@ public class SurveillanceProfilesSearchIntegrationTests
         Assert.Contains("Bovine tuberculosis", body);
         Assert.DoesNotContain("Edit Title", body);
         Assert.DoesNotContain("EditProfileTitle", body);
-        Assert.DoesNotContain(">Manage</a>", body);
+        Assert.DoesNotContain(">Manage<", body);
     }
 
     // Legacy showed Clone profile and Clone scenario only to a user who may create a profile, on the card and on every version row.
@@ -99,8 +99,20 @@ public class SurveillanceProfilesSearchIntegrationTests
     {
         var body = await GetResultsPartialAsync(isProfileEditor: true, isPolicyProfileUser: false);
 
-        Assert.Equal(2, Regex.Count(body, ">Clone profile</a>", RegexOptions.None, TimeSpan.FromSeconds(5)));
-        Assert.Equal(2, Regex.Count(body, ">Clone scenario</a>", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Equal(2, Regex.Count(body, ">Clone profile<span", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Equal(2, Regex.Count(body, ">Clone scenario<span", RegexOptions.None, TimeSpan.FromSeconds(5)));
+    }
+
+    // The same link text repeats on every card, so each link names the profile and version it acts on for assistive technology (WCAG 2.4.4).
+    [Fact]
+    public async Task Search_NamesTheProfileAndVersion_InEveryRepeatedLink()
+    {
+        var body = await GetResultsPartialAsync(isProfileEditor: true, isPolicyProfileUser: false);
+
+        Assert.Contains("Browse profile<span class=\"govuk-visually-hidden\"> for Bovine tuberculosis, Published version", body);
+        Assert.Contains("Clone profile<span class=\"govuk-visually-hidden\"> for Bovine tuberculosis, Published version", body);
+        Assert.Contains("View reports<span class=\"govuk-visually-hidden\"> for Bovine tuberculosis, Published version", body);
+        Assert.DoesNotContain("a11y-for", body);
     }
 
     // Legacy sent every Clone profile link - the card's and each version row's, on the Published and the Draft card - to
@@ -129,7 +141,7 @@ public class SurveillanceProfilesSearchIntegrationTests
         $"/SurveillanceProfiles/ProfileProperties?cloneProfileVersionId={versionId}&amp;scenario=1";
 
     private static List<string> LinkTargets(string body, string linkText) =>
-        [.. Regex.Matches(body, $"href=\"([^\"]+)\">{linkText}</a>", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(match => match.Groups[1].Value)];
+        [.. Regex.Matches(body, $"href=\"([^\"]+)\">{linkText}<span class=\"govuk-visually-hidden\">[^<]*</span></a>", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(match => match.Groups[1].Value)];
 
     // A profile with two Published versions and one Draft. Each card names its current version first, then every version of its
     // history, newest first, so the versions the Clone links name run: Published card, its rows, Draft card, its rows.
@@ -206,7 +218,7 @@ public class SurveillanceProfilesSearchIntegrationTests
         Assert.Contains("Bovine tuberculosis", body);
         Assert.DoesNotContain("Clone profile", body);
         Assert.DoesNotContain("Clone scenario", body);
-        Assert.Contains(">Browse profile</a>", body);
+        Assert.Contains(">Browse profile<span", body);
     }
 
     // Legacy named the version in every "Browse profile" link, and listed every draft to every user: opening one the user holds no
@@ -232,7 +244,7 @@ public class SurveillanceProfilesSearchIntegrationTests
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.True(response.IsSuccessStatusCode);
-        var browseLinks = Regex.Matches(body, "href=\"([^\"]+)\">Browse profile</a>", RegexOptions.None, TimeSpan.FromSeconds(5))
+        var browseLinks = Regex.Matches(body, "href=\"([^\"]+)\">Browse profile<span class=\"govuk-visually-hidden\">[^<]*</span></a>", RegexOptions.None, TimeSpan.FromSeconds(5))
             .Select(match => match.Groups[1].Value)
             .ToList();
         var browsePath = $"/SurveillanceProfiles/EditProfileQuestions/{ProfileId}";
@@ -530,7 +542,7 @@ public class SurveillanceProfilesSearchIntegrationTests
         Assert.Contains(">Wildlife scenario</h4>", body);
         Assert.Contains($"/SurveillanceProfiles/ManageProfile/{ProfileId}\">Manage<span class=\"govuk-visually-hidden\"> Current situation</span></a>", body);
         Assert.Contains($"/SurveillanceProfiles/ManageProfile/{ScenarioId}\">Manage<span class=\"govuk-visually-hidden\"> Wildlife scenario</span></a>", body);
-        Assert.DoesNotContain(">Manage</a>", body);
+        Assert.DoesNotContain("Manage<span class=\"govuk-visually-hidden\"> for ", body);
         Assert.Contains("EditProfileTitle", body);
     }
 
@@ -539,7 +551,7 @@ public class SurveillanceProfilesSearchIntegrationTests
     {
         var body = await GetResultsPartialAsync(ResultsWithAScenario(), "?DisplayPublished=true&DisplayDraft=true");
 
-        Assert.Contains($"/SurveillanceProfiles/ManageProfile/{ProfileId}\">Manage</a>", body);
+        Assert.Contains($"/SurveillanceProfiles/ManageProfile/{ProfileId}\">Manage<span class=\"govuk-visually-hidden\"> for Bovine tuberculosis</span></a>", body);
         Assert.DoesNotContain("</h4>", body);
         Assert.DoesNotContain("Wildlife scenario", body);
     }

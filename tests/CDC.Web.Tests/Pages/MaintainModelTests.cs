@@ -174,7 +174,7 @@ public class MaintainModelTests
         await pageModel.OnPostInactivateAsync(CancellationToken.None);
 
         Assert.False(pageModel.ShowInactivatePanel);
-        Assert.Equal("Select a species or species group to inactivate.", pageModel.SelectionErrorMessage);
+        Assert.Equal("Please select a species to inactivate", pageModel.SelectionErrorMessage);
     }
 
     [Fact]
@@ -273,7 +273,7 @@ public class MaintainModelTests
         await pageModel.OnPostDeleteAsync(CancellationToken.None);
 
         Assert.False(pageModel.ShowDeletePanel);
-        Assert.Equal("Select a species or species group to delete.", pageModel.SelectionErrorMessage);
+        Assert.Equal("Please select a species to delete", pageModel.SelectionErrorMessage);
     }
 
     [Fact]
@@ -617,7 +617,7 @@ public class MaintainModelTests
 
         await pageModel.OnPostEditDataAsync(CancellationToken.None);
 
-        Assert.Equal("Select a species or species group to edit.", pageModel.SelectionErrorMessage);
+        Assert.Equal("Please select a species to edit", pageModel.SelectionErrorMessage);
     }
 
     [Fact]

@@ -422,6 +422,7 @@ public class SurveillanceProfilesSearchModel : PageModel
         {
             SectionId = $"{typeLabel.ToLowerInvariant()}-{lineageId}",
             HeadingLabel = $"{typeLabel} current version",
+            VersionType = typeLabel,
             CurrentVersion = current,
             CurrentVersionLabel = $"{typeLabel} current version",
             // The legacy repeater binds the whole lineage, so the current version appears in the
@@ -754,6 +755,20 @@ public sealed record ProfileVersionGroupViewModel
 
     /// <summary>Whether the "Clone profile" and "Clone scenario" links are shown - only to a user who may create a profile.</summary>
     public bool CanClone { get; init; }
+
+    /// <summary>Gets the plain-text name of the profile (or scenario) the card belongs to, which the card's links name
+    /// for assistive technology so that the same link text on different cards can be told apart.</summary>
+    public string ProfileName { get; init; } = string.Empty;
+
+    /// <summary>Gets "Published" or "Draft".</summary>
+    public string VersionType { get; init; } = string.Empty;
+
+    /// <summary>Gets the text that completes a link's visible text for assistive technology, for example
+    /// " for African Horse Sickness (AHS), Published version 13.0".</summary>
+    public string DescribeLinkTarget(ProfileHistoryItemDto? version) =>
+        version is null
+            ? $" for {ProfileName}, {VersionType}"
+            : $" for {ProfileName}, {VersionType} version {version.VersionNumber}.{version.VersionMinor}";
 }
 
 /// <summary>One scenario listed under a profile - its own current situation or a "what-if" - with

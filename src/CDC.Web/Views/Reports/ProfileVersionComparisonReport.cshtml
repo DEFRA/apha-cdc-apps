@@ -38,7 +38,7 @@
 </head>
 <body>
     <h1>Profile version comparison</h1>
-    <p class="key"><span class="removed">Struck-through text</span> was removed. <span class="added">Bold underlined text</span> was added.</p>
+    <p class="key">Changes are marked in words as well as by style. <span class="removed">[Removed: ...]</span> marks text in the first version that is not in the second (and is struck through). <span class="added">[Added: ...]</span> marks text in the second version that is not in the first (and is bold and underlined). A ticked option is followed by the word "selected".</p>
 
     @if (Model.Sections.All(item => item.IsIdentical))
     {
@@ -123,6 +123,15 @@
 
             item.InnerHtml.AppendHtml(checkbox);
             item.InnerHtml.AppendHtml(text);
+
+            // The drawn tick is invisible to assistive technology, so the state is also written out.
+            if (option.Selected)
+            {
+                var state = new TagBuilder("span");
+                state.InnerHtml.Append(" (selected)");
+                item.InnerHtml.AppendHtml(state);
+            }
+
             list.InnerHtml.AppendHtml(item);
         }
 

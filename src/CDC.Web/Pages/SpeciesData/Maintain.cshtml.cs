@@ -290,7 +290,7 @@ public class MaintainModel(ISpeciesApiService speciesApiService, ILogger<Maintai
 
         if (SelectedSpeciesId is null)
         {
-            SelectionErrorMessage = "Select a species or species group to edit.";
+            SelectionErrorMessage = "Please select a species to edit";
             return Page();
         }
 
@@ -388,7 +388,7 @@ public class MaintainModel(ISpeciesApiService speciesApiService, ILogger<Maintai
 
         if (SelectedSpeciesId is null)
         {
-            SelectionErrorMessage = "Select a species or species group to edit.";
+            SelectionErrorMessage = "Please select a species to edit";
             return Page();
         }
 
@@ -408,7 +408,7 @@ public class MaintainModel(ISpeciesApiService speciesApiService, ILogger<Maintai
 
         if (SelectedSpeciesId is null)
         {
-            SelectionErrorMessage = "Select a species or species group to delete.";
+            SelectionErrorMessage = "Please select a species to delete";
             return Page();
         }
 
@@ -521,7 +521,7 @@ public class MaintainModel(ISpeciesApiService speciesApiService, ILogger<Maintai
 
         if (SelectedSpeciesId is null)
         {
-            SelectionErrorMessage = "Select a species or species group to inactivate.";
+            SelectionErrorMessage = "Please select a species to inactivate";
             return Page();
         }
 
