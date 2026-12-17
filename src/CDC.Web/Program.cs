@@ -167,6 +167,7 @@ builder.Services.AddHttpClient<ICrossCuttingIssueScoreService, CrossCuttingIssue
 
 // Holds uncommitted cross-cutting issue score edits until the user selects Update.
 builder.Services.AddDistributedMemoryCache();
+builder.Services.AddFrameworkCookieFlags();
 builder.Services.AddSession(options =>
 {
     options.Cookie.HttpOnly = true;
