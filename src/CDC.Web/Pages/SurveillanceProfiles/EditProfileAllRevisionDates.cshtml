@@ -12,7 +12,7 @@
     var tabsModel = Model.BuildTabs(panelId: "profile-all-revision-dates-panel");
     var showSave = Model.RevisionDatesTab is not null && Model.RevisionDatesTab.IsEditable && Model.RevisionDatesTab.Rows.Count > 0;
 
-    <form method="post">
+    <form method="post" data-app-unsaved-changes="Changes made to the profile will not be saved. Do you want to continue?">
         <input type="hidden" name="profileVersionId" value="@Model.CurrentProfileVersionId" />
 
         @if (showSave)
@@ -146,4 +146,6 @@
 
 @section Scripts {
     <script src="~/js/revision-dates.js" asp-append-version="true"></script>
+    <partial name="_UnsavedChangesDialog" />
+    <script src="~/js/unsaved-changes.js" asp-append-version="true"></script>
 }

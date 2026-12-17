@@ -224,7 +224,9 @@ public class ProfileSectionTabPagesIntegrationTests : IClassFixture<CdcWebTestFa
     {
         var body = WebUtility.HtmlDecode(await GetAsync("EditProfileQuestions", Profile()));
 
-        Assert.Contains("<form method=\"post\" id=\"profile-questions-form\">", body);
+        Assert.Contains(
+            "<form method=\"post\" id=\"profile-questions-form\" data-app-unsaved-changes=\"Changes made to the profile will not be saved. Do you want to continue?\">",
+            body);
         Assert.Matches($"<button type=\"submit\"[^>]*form=\"profile-questions-form\"[^>]*name=\"targetSection\"\\s+value=\"{SummarySectionId}\"", body);
         Assert.Matches($"<button type=\"submit\"[^>]*form=\"profile-questions-form\"[^>]*name=\"targetSection\"\\s+value=\"{EpidemiologySectionId}\"", body);
         Assert.Matches("formaction=\"[^\"]*handler=NavigateSection[^\"]*\"", body);
