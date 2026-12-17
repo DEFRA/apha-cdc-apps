@@ -34,7 +34,9 @@ USER root
 
 # Microsoft.Data.SqlClient needs ICU, which the Alpine image leaves out (it defaults to invariant globalization).
 # tzdata provides the time zone data behind TZ.
-RUN apk add --no-cache icu-libs tzdata
+# apk upgrade picks up OS security fixes (e.g. busybox) that the parent image has not been rebuilt with yet (the Trivy scan fails the build on fixable High findings).
+RUN apk upgrade --no-cache \
+    && apk add --no-cache icu-libs tzdata
 
 # FortiGate egress performs TLS inspection on outbound calls to CIDM/Entra ID - without trusting its
 # inspection CA, the OIDC handler's metadata/JWKS fetch fails with PartialChain. The parent image only
