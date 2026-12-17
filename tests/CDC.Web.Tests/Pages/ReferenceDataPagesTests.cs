@@ -225,7 +225,7 @@ public class ReferenceDataPagesTests
         Assert.False(inactivated!.IsActive);
         Assert.Equal("Inactive", inactivated.Status);
         Assert.Equal("1 January 2007 - 1 January 2026", inactivated.EffectiveDates);
-        Assert.Equal($"{existing.LookupValue} (Inactive)", inactivated.DisplayValue);
+        Assert.Equal($"{existing.LookupValue} (inactive)", inactivated.DisplayValue);
 
         var audit = Assert.Single(await service.GetAuditTrailAsync(ControlMechanismId));
         Assert.Equal(existing.LookupValue, audit.OldLookupValue);

@@ -21,7 +21,7 @@ public sealed record ReferenceDataValue(
     public string EffectiveDates => $"{Format(EffectiveDateFrom)} - {Format(EffectiveDateTo)}".Trim();
 
     /// Gets the value as shown in the reference values table, marking inactive values as the legacy grid did.
-    public string DisplayValue => IsActive ? LookupValue : $"{LookupValue} (Inactive)";
+    public string DisplayValue => IsActive ? LookupValue : $"{LookupValue} (inactive)";
 
     private static string Format(DateOnly? date) =>
         date?.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;

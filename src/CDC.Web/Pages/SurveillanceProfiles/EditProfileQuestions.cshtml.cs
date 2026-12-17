@@ -798,7 +798,7 @@ public class EditProfileQuestionsModel(
                 [
                     .. options
                         .Where(option => option.IsActive || selectedValues.Contains(option.Id) || valuesInUse.Contains(option.Id))
-                        .Select(option => new ProfileFieldOptionEditView(option.Id, MarkupPattern.Replace(option.Value, string.Empty).Trim(), selectedValues.Contains(option.Id)))
+                        .Select(option => new ProfileFieldOptionEditView(option.Id, MarkupPattern.Replace(option.Value, string.Empty).Trim() + (option.IsActive ? string.Empty : " (inactive)"), selectedValues.Contains(option.Id)))
                 ]
             };
         }
