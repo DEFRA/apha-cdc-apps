@@ -2,9 +2,10 @@
 // "Changes made to the profile will not be saved. Do you want to continue?". The form to watch is marked
 // [data-app-unsaved-changes], whose value is the question to ask (so a profile and a species can word it differently).
 //
-// The page is only held back when the form no longer holds what it held when the page finished loading, so a page the user has not
-// changed, or has changed and put back, is left at once. Leaving the page with the Save, Validate and section and tab buttons is not
-// held back, as those submit the form. Leaving it through the browser's own buttons (back, refresh, close) is not either, as in legacy.
+// The page is only held back when the form no longer holds what it held when the page finished loading, or an answer panel holds a change
+// its OK has not written to the form yet, so a page the user has not changed, or has changed and put back, is left at once. Leaving the
+// page with the Save, Validate and section and tab buttons is not held back, as those submit the form. Leaving it through the browser's
+// own buttons (back, refresh, close) is not either, as in legacy.
 (function () {
     'use strict';
 
@@ -35,8 +36,14 @@
         }, 0);
     }
 
+    // Whether a panel that edits one answer at a time (the OK and Cancel panels of the per-species and repeating questions) holds a change
+    // it has not written to the form yet; such a panel cancels this event when it does. Asked after snapshot(), which syncs rich text.
+    function hasPendingEdits() {
+        return !form.dispatchEvent(new CustomEvent('app:pending-changes', { cancelable: true }));
+    }
+
     function hasUnsavedChanges() {
-        return loaded !== null && snapshot() !== loaded;
+        return loaded !== null && (snapshot() !== loaded || hasPendingEdits());
     }
 
     // A link that would replace this page, as opposed to one that opens another window, jumps within the page, downloads a file or

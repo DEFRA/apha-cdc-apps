@@ -557,6 +557,66 @@ describe('question-species', () => {
     });
   });
 
+  describe('leaving the page with the panel open', () => {
+    // As unsaved-changes.js asks before a link leaves the page: true when the panel holds a change OK has not written to the form.
+    const pending = () => !get('form').dispatchEvent(new CustomEvent('app:pending-changes', { cancelable: true }));
+
+    it('says there is no pending change when no panel is open', () => {
+      expect(pending()).toBe(false);
+    });
+
+    it('says there is no pending change when the panel is open but nothing was changed in it', () => {
+      get('edit-cattle').click();
+
+      expect(pending()).toBe(false);
+    });
+
+    it('says there is a pending change when an answer was changed in the open panel', () => {
+      get('edit-cattle').click();
+      change(get('welfare-select'), 'false');
+
+      expect(pending()).toBe(true);
+    });
+
+    it('says there is no pending change when the answer was changed and put back', () => {
+      get('edit-cattle').click();
+      change(get('welfare-select'), 'false');
+      change(get('welfare-select'), 'true');
+
+      expect(pending()).toBe(false);
+    });
+
+    it('says there is a pending change when another species was picked to take answers it does not hold', () => {
+      get('edit-cattle').click();
+      tick(get('pick-sheep'));
+
+      expect(pending()).toBe(true);
+    });
+
+    it('says there is no pending change once OK or Cancel has closed the panel', () => {
+      get('edit-cattle').click();
+      change(get('welfare-select'), 'false');
+      get('ok').click();
+
+      expect(pending()).toBe(false);
+
+      get('edit-sheep').click();
+      change(get('welfare-select'), 'true');
+      get('cancel').click();
+
+      expect(pending()).toBe(false);
+    });
+
+    it('never says there is a pending change for a user who may only view the answers', async () => {
+      page({ canEdit: false });
+      await load();
+      get('edit-cattle').click();
+      change(get('welfare-select'), 'false');
+
+      expect(pending()).toBe(false);
+    });
+  });
+
   describe('an answer that decides whether other questions apply', () => {
     let refresh;
 

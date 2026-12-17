@@ -109,24 +109,40 @@
             showPickedNames();
         }
 
-        // Writes the panel's answers to the species being edited and to each other species picked. An answer the user did not change is
+        // The answers OK would write to the species being edited and to each other species picked. An answer the user did not change is
         // written as it was held, so that it is neither lost nor altered.
-        function apply() {
+        function pendingWrites() {
             if (!current || !canEdit) {
-                return;
+                return [];
             }
 
-            var targets = [current.row].concat(pickedRows());
+            var edited = current;
+            var targets = [edited.row].concat(pickedRows());
 
-            wrappers().filter(function (wrapper) {
+            return wrappers().filter(function (wrapper) {
                 return fields.isEditable(wrapper);
-            }).forEach(function (wrapper) {
+            }).map(function (wrapper) {
                 var fieldId = fields.fieldId(wrapper);
-                var value = current.changed[fieldId] ? fields.read(wrapper) : storedValue(current.row, fieldId);
-                var summary = fields.summaryText(wrapper, value);
 
-                targets.forEach(function (row) {
-                    store(row, fieldId, value, summary);
+                return { wrapper: wrapper, fieldId: fieldId, targets: targets, value: edited.changed[fieldId] ? fields.read(wrapper) : storedValue(edited.row, fieldId) };
+            });
+        }
+
+        // Whether the open panel holds an answer a species it would write to does not, which leaving the page would lose.
+        function hasPendingChanges() {
+            return pendingWrites().some(function (write) {
+                return write.targets.some(function (row) {
+                    return write.value !== storedValue(row, write.fieldId);
+                });
+            });
+        }
+
+        function apply() {
+            pendingWrites().forEach(function (write) {
+                var summary = fields.summaryText(write.wrapper, write.value);
+
+                write.targets.forEach(function (row) {
+                    store(row, write.fieldId, write.value, summary);
                 });
             });
         }
@@ -239,6 +255,13 @@
         var form = root.closest('form');
         if (form) {
             form.addEventListener('submit', apply);
+
+            // Asked by unsaved-changes.js before a link leaves the page, as the open panel's controls are not posted.
+            form.addEventListener('app:pending-changes', function (event) {
+                if (hasPendingChanges()) {
+                    event.preventDefault();
+                }
+            });
         }
     }
 

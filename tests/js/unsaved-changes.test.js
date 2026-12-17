@@ -155,6 +155,27 @@ describe('unsaved-changes', () => {
     expect(click(document.getElementById('home'))).toBe(false);
   });
 
+  it('asks first when an answer panel holds a change its OK has not written to the form yet', async () => {
+    page();
+    await load();
+    document.getElementById('edit').addEventListener('app:pending-changes', (event) => event.preventDefault());
+
+    expect(click(document.getElementById('home'))).toBe(true);
+    expect(dialog().hasAttribute('open')).toBe(true);
+    expect(dialog().querySelector('[data-unsaved-message]').textContent).toBe(PROFILE_QUESTION);
+    expect(navigatedTo).toEqual([]);
+  });
+
+  it('lets a link go when an answer panel is asked and holds no change', async () => {
+    page();
+    await load();
+    const asked = vi.fn();
+    document.getElementById('edit').addEventListener('app:pending-changes', asked);
+
+    expect(click(document.getElementById('home'))).toBe(false);
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
   it('stays on the page, and asks again for the next link, when the user chooses to stay', async () => {
     page();
     await load();
