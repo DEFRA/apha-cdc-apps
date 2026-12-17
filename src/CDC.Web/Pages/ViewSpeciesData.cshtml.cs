@@ -17,10 +17,22 @@ public class ViewSpeciesDataModel(ISpeciesApiService speciesApiService, ILogger<
 {
     private const string SpeciesKey = "species";
 
+    /// <summary>The message shown when "View data" is pressed with no species selected, in the legacy page's words.</summary>
+    public const string SelectSpeciesMessage = "Please select a species to view";
+
     /// <summary>Gets or sets the species or species group selected in the tree picker, bound from
     /// the querystring submitted by the "View data" button.</summary>
     [BindProperty(SupportsGet = true)]
     public string? Species { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the "View data" button was pressed, which tells a submission with nothing
+    /// selected apart from the first visit to the page.</summary>
+    [BindProperty(SupportsGet = true)]
+    public bool ViewRequested { get; set; }
+
+    /// <summary>Gets the message shown beneath the "View data" button when it was pressed with no species selected, otherwise
+    /// <see langword="null"/>.</summary>
+    public string? SelectionErrorMessage { get; private set; }
 
     /// <summary>Gets the species hierarchy, built from every active species returned by the API.</summary>
     public TreeViewViewModel SpeciesTree { get; private set; } = EmptyTree();
@@ -39,6 +51,11 @@ public class ViewSpeciesDataModel(ISpeciesApiService speciesApiService, ILogger<
         if (!string.IsNullOrWhiteSpace(Species) && Guid.TryParse(Species, out var speciesId))
         {
             return RedirectToPage("/EditSpecies", new { speciesId });
+        }
+
+        if (ViewRequested)
+        {
+            SelectionErrorMessage = SelectSpeciesMessage;
         }
 
         try
