@@ -62,7 +62,20 @@ public class TextDiffTests
 
         var text = html.ToString();
         Assert.Contains("&lt;b&gt;x&lt;/b&gt;", text, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"removed\">old</span>", text, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"added\">new</span>", text, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"removed\">[Removed: old]</span>", text, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"added\">[Added: new]</span>", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Render_KeepsWhitespaceOutsideTheMarker()
+    {
+        var html = ComparisonHtml.Render(
+        [
+            new ComparisonSegment("see "),
+            new ComparisonSegment(" old words ", ComparisonChange.Removed),
+            new ComparisonSegment("   ", ComparisonChange.Added)
+        ]);
+
+        Assert.Equal("see  <span class=\"removed\">[Removed: old words]</span>    ", html.ToString());
     }
 }
