@@ -45,6 +45,18 @@ public class AccessibilityPageIntegrationTests : IClassFixture<CdcWebTestFactory
     }
 
     [Fact]
+    public async Task TheAccessibilityStatement_HasNoPlaceholdersLeftToFillIn()
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+        var page = await client.GetStringAsync("/accessibility");
+
+        Assert.DoesNotContain("To be confirmed", page);
+        Assert.Contains("It was last reviewed on 17 December 2026.", page);
+        Assert.Contains("This website was last tested on 17 December 2026.", page);
+    }
+
+    [Fact]
     public async Task TheFooterAccessibilityLink_GoesToTheAccessibilityStatement()
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });

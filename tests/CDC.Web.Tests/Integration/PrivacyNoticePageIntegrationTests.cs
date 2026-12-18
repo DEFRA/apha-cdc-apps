@@ -48,6 +48,16 @@ public class PrivacyNoticePageIntegrationTests : IClassFixture<CdcWebTestFactory
     }
 
     [Fact]
+    public async Task ThePrivacyNotice_HasNoPlaceholdersLeftToFillIn()
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+        var page = await client.GetStringAsync("/privacy-notice");
+
+        Assert.DoesNotContain("To be confirmed", page);
+    }
+
+    [Fact]
     public async Task TheFooterPrivacyNoticeLink_GoesToThePrivacyNotice()
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
