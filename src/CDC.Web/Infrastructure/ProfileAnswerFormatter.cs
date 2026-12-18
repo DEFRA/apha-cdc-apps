@@ -81,14 +81,18 @@ public static class ProfileAnswerFormatter
         {
             var selected = SelectedItem(values);
 
-            return options.FirstOrDefault(option => option.Id == selected)?.Value ?? string.Empty;
+            var option = options.FirstOrDefault(candidate => candidate.Id == selected);
+
+            return option is null ? string.Empty : FormatReferenceOptionText(option);
         }
 
         if (Is(field, "MultiValueList"))
         {
             var selected = SelectedItems(values);
 
-            return string.Join(", ", options.Where(option => selected.Contains(option.Id)).Select(option => option.Value));
+            return string.Join(", ", options
+                .Where(option => selected.Contains(option.Id))
+                .Select(FormatReferenceOptionText));
         }
 
         if (Is(field, "Decimal"))
@@ -124,4 +128,7 @@ public static class ProfileAnswerFormatter
 
     private static List<Guid> SelectedItems(IReadOnlyList<ProfileFieldValueDto> values) =>
         [.. values.Select(value => value.ListValue).OfType<Guid>().Where(id => id != Guid.Empty).Distinct()];
+
+    private static string FormatReferenceOptionText(ReferenceValueDto option) =>
+        option.IsActive ? option.Value : $"{option.Value} (inactive)";
 }

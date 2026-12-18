@@ -124,4 +124,32 @@ public class ProfileAnswerFormatterTests
         Assert.Equal("Wild animal", ProfileAnswerFormatter.SummaryText(Field("Text"), Values(new ProfileFieldValueDto { TextValue = "Wild animal" }), []));
         Assert.Equal(string.Empty, ProfileAnswerFormatter.SummaryText(Field("Long Text"), [], []));
     }
+
+    [Fact]
+    public void SummaryText_MarksASelectedInactiveListItem()
+    {
+        var inactiveId = Guid.NewGuid();
+        var options = new[]
+        {
+            new ReferenceValueDto { Id = inactiveId, Value = "Blood", IsActive = false }
+        };
+
+        var values = Values(new ProfileFieldValueDto { ListValue = inactiveId });
+
+        Assert.Equal("Blood (inactive)", ProfileAnswerFormatter.SummaryText(Field("List"), values, options));
+    }
+
+    [Fact]
+    public void SummaryText_MarksSelectedInactiveItemsInAMultiValueList()
+    {
+        var inactiveId = Guid.NewGuid();
+        var options = new[]
+        {
+            new ReferenceValueDto { Id = FirstOption, Value = "Mild", IsActive = true },
+            new ReferenceValueDto { Id = inactiveId, Value = "PME material", IsActive = false }
+        };
+        var values = Values(new ProfileFieldValueDto { ListValue = inactiveId }, new ProfileFieldValueDto { ListValue = FirstOption });
+
+        Assert.Equal("Mild, PME material (inactive)", ProfileAnswerFormatter.SummaryText(Field("MultiValueList"), values, options));
+    }
 }
