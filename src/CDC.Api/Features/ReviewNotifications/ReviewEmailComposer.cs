@@ -65,7 +65,7 @@ public static class ReviewEmailComposer
             AppendProfile(body, profile, reviews, baseUri);
         }
 
-        AppendInstructions(body, supportMailbox);
+        AppendInstructions(body, supportMailbox, user.IsProfileEditor);
 
         return new EmailMessage(user.EmailAddress, Clean(user.FullName), Subject, body.ToString().TrimEnd());
     }
@@ -136,14 +136,21 @@ public static class ReviewEmailComposer
         body.Append('\n');
     }
 
-    private static void AppendInstructions(StringBuilder body, string supportMailbox)
+    // Only a profile editor can change a review's status, so step 3 is left out for everyone else.
+    private static void AppendInstructions(StringBuilder body, string supportMailbox, bool canSetStatus)
     {
         body.Append("---\n\n")
             .Append("## How to update a review\n\n")
             .Append("After completing an author, veterinary adviser (VA) or policy review:\n\n")
             .Append("1. Open the revision dates using the link under the profile name. Or find the profile on the search page, select the Browse link and then the revision dates tab.\n")
-            .Append("2. Find the section and review type.\n")
-            .Append("3. Set the status to Complete using the drop-down list.\n\n")
+            .Append("2. Find the section and review type.\n");
+
+        if (canSetStatus)
+        {
+            body.Append("3. Set the status to Complete using the drop-down list.\n");
+        }
+
+        body.Append('\n')
             .Append("If you have a problem accessing the D2R2 application, or are not sure why you have received this email, please contact us by emailing the D2R2 mailbox:\n")
             .Append(supportMailbox);
     }

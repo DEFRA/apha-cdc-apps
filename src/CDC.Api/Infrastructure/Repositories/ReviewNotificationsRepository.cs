@@ -15,7 +15,7 @@ public sealed class ReviewNotificationsRepository(IDbConnectionFactory connectio
 {
     // The subscription check is repeated here so unsubscribed users are excluded even if the view definition drifts.
     internal const string UsersQuery =
-        "SELECT v.Id, v.FullName, v.EmailAddress FROM dbo.vwReviewEmailUsers v " +
+        "SELECT v.Id, v.FullName, v.EmailAddress, u.IsProfileEditor FROM dbo.vwReviewEmailUsers v " +
         "INNER JOIN dbo.[User] u ON u.Id = v.Id WHERE u.SubscribedToReviewEmails = 1";
 
     // HasPublishedVersion mirrors how spgProfile finds the current published version.
@@ -67,7 +67,7 @@ public sealed class ReviewNotificationsRepository(IDbConnectionFactory connectio
 
             if (userProfiles.Count > 0)
             {
-                result.Add(new ReviewDueUser(user.Id, user.FullName, user.EmailAddress, userProfiles));
+                result.Add(new ReviewDueUser(user.Id, user.FullName, user.EmailAddress, userProfiles, user.IsProfileEditor));
             }
         }
 
@@ -94,6 +94,8 @@ public sealed class ReviewNotificationsRepository(IDbConnectionFactory connectio
         public string FullName { get; set; } = string.Empty;
 
         public string EmailAddress { get; set; } = string.Empty;
+
+        public bool IsProfileEditor { get; set; }
     }
 
     internal sealed class ProfileRow
