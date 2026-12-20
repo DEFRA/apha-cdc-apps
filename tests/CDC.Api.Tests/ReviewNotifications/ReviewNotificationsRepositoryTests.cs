@@ -19,7 +19,7 @@ public sealed class ReviewNotificationsRepositoryTests : IDisposable
 
     private void ScriptUsers(params object?[][] rows) => connection.Script(
         ReviewNotificationsRepository.UsersQuery,
-        new FakeCommandScript { ResultSets = [new FakeResultSet(["Id", "FullName", "EmailAddress"], rows)] });
+        new FakeCommandScript { ResultSets = [new FakeResultSet(["Id", "FullName", "EmailAddress", "IsProfileEditor"], rows)] });
 
     private void ScriptProfiles(params object?[][] rows) => connection.Script(
         ReviewNotificationsRepository.ProfilesQuery,
@@ -62,7 +62,7 @@ public sealed class ReviewNotificationsRepositoryTests : IDisposable
     public async Task GetUsersDueReviewAsync_GroupsProfilesAndSectionsPerUser()
     {
         var due = new DateTime(2026, 10, 25);
-        ScriptUsers([UserId, "Ann Reviewer", "ann@example.test"]);
+        ScriptUsers([UserId, "Ann Reviewer", "ann@example.test", true]);
         ScriptProfiles(
             [UserId, VersionId, "Anthrax", null, (byte)2, (byte)1, true],
             [Guid.NewGuid(), Guid.NewGuid(), "Other user's profile", null, (byte)1, (byte)0, false]);
@@ -75,6 +75,7 @@ public sealed class ReviewNotificationsRepositoryTests : IDisposable
         var user = result.Should().ContainSingle().Subject;
         user.FullName.Should().Be("Ann Reviewer");
         user.EmailAddress.Should().Be("ann@example.test");
+        user.IsProfileEditor.Should().BeTrue();
         var profile = user.Profiles.Should().ContainSingle().Subject;
         profile.Title.Should().Be("Anthrax");
         profile.Version.Should().Be("2.1");
@@ -88,7 +89,7 @@ public sealed class ReviewNotificationsRepositoryTests : IDisposable
     [Fact]
     public async Task GetUsersDueReviewAsync_OmitsUsersWithNoSections()
     {
-        ScriptUsers([UserId, "Ann", "ann@example.test"]);
+        ScriptUsers([UserId, "Ann", "ann@example.test", false]);
         ScriptProfiles([UserId, VersionId, "Anthrax", "Scenario", (byte)1, (byte)0, false]);
         ScriptSections();
 
@@ -101,7 +102,7 @@ public sealed class ReviewNotificationsRepositoryTests : IDisposable
     public async Task GetUsersDueReviewAsync_KeepsOnlyTheReviewTheRoleOwns()
     {
         var due = new DateTime(2026, 10, 25);
-        ScriptUsers([UserId, "Ann", "ann@example.test"]);
+        ScriptUsers([UserId, "Ann", "ann@example.test", false]);
         connection.Script(
             ReviewNotificationsRepository.ProfilesQuery,
             new FakeCommandScript
@@ -135,7 +136,7 @@ public sealed class ReviewNotificationsRepositoryTests : IDisposable
         bool includePolicy)
     {
         var due = new DateTime(2026, 10, 25);
-        ScriptUsers([UserId, "Ann", "ann@example.test"]);
+        ScriptUsers([UserId, "Ann", "ann@example.test", false]);
         connection.Script(
             ReviewNotificationsRepository.ProfilesQuery,
             new FakeCommandScript

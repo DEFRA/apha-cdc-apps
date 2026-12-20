@@ -5,11 +5,13 @@ namespace CDC.Api.Features.ReviewNotifications.Dtos;
 /// <param name="FullName">Display name used in the salutation.</param>
 /// <param name="EmailAddress">Address the reminder is sent to.</param>
 /// <param name="Profiles">Draft profile versions with sections due for review.</param>
+/// <param name="IsProfileEditor">Whether the user is a profile editor, the only role that can set a review's status.</param>
 public sealed record ReviewDueUser(
     Guid Id,
     string FullName,
     string EmailAddress,
-    IReadOnlyList<ReviewDueProfile> Profiles);
+    IReadOnlyList<ReviewDueProfile> Profiles,
+    bool IsProfileEditor = false);
 
 /// <summary>A draft profile version containing sections due for review.</summary>
 /// <param name="ProfileId">The profile identifier used by the profile page route.</param>

@@ -74,6 +74,19 @@ public class ReviewEmailComposerTests
     }
 
     [Fact]
+    public void Compose_ShowsTheSetStatusStep_OnlyToProfileEditors()
+    {
+        var user = UserWith("Ann", null, Section(new ReviewItem(Today, "Active")));
+
+        var editorBody = Body(user with { IsProfileEditor = true });
+        editorBody.Should().Contain("2. Find the section and review type.\n3. Set the status to Complete using the drop-down list.\n\nIf you have");
+
+        var otherBody = Body(user);
+        otherBody.Should().Contain("1. Open the revision dates").And.Contain("2. Find the section and review type.\n\nIf you have");
+        otherBody.Should().NotContain("3. ").And.NotContain("Set the status to Complete");
+    }
+
+    [Fact]
     public void Compose_LinksProfileToItsRevisionDatesAndComparison()
     {
         var profileId = Guid.NewGuid();
