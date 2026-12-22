@@ -448,6 +448,24 @@ public class LandingInternalAuthSmokeTests : IClassFixture<CdcWebTestFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    // The breadcrumb "D2R2 Home" links on other pages keep their text; only this caption changed.
+    [Fact]
+    public async Task Internal_ShowsTheRevisedD2R2HomeCaption_AboveTheWelcomeHeading()
+    {
+        var client = await _factory.SignedInInternalClientAsync();
+
+        var response = await client.GetAsync("/Landing/Internal");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Matches(
+            new System.Text.RegularExpressions.Regex(
+                "<span class=\"govuk-caption-l\">D2R2 Home \\( Added by BugFix-Agent \\)</span>\\s*<h1 class=\"govuk-heading-l\">",
+                System.Text.RegularExpressions.RegexOptions.None,
+                TimeSpan.FromSeconds(5)),
+            body);
+    }
+
     // The external landing page accepts CIDM alone, so an internal user who opens it is sent to CIDM.
     [Fact]
     public async Task External_EntraOnlySession_IsSentToCidm()
