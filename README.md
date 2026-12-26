@@ -252,6 +252,32 @@ definition (the app can refuse `PROD` only where `Deployment__Environment` says 
 `__RequestVerificationToken`, `Kind`, `EmailAddress` and optionally `ReturnUrl`, with the cookies kept; a `302` is a sign-in. Everything
 it writes is recorded against the users it signs in as.
 
+## Stored report regeneration (CDC.Web, one-off)
+
+The disease profile reports stored in `[ProfileVersionReport]` that the legacy site generated (TallPDF) hold its old links: the
+front page prints the legacy reports address and the section links point at the legacy `*.aspx` pages. A one-off run of the CDC.Web
+task replaces them with reports generated now, exactly as the **Regenerate report** link of the Profile reports page does, and then
+exits without serving requests (`Features/ReportRegeneration`). It covers the current version of every profile and scenario: as in
+legacy, CDC.Api stores reports only for a current version, so a superseded version's reports keep their old links. A report this
+application generated (headless Chromium, `/Producer (Skia/PDF ...)`) is left alone, so a run that failed part-way can be started
+again and picks up only what is left. Reports are generated one at a time, so run it outside working hours.
+
+| Config key                              | Default | Purpose                                                                                                   |
+| --------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| `StoredReportRegeneration:Mode`         | `Off`   | `DryRun` lists the reports to regenerate (log event `9607`) and changes nothing; `Regenerate` regenerates and stores them. Any other value stops startup |
+| `StoredReportRegeneration:ActingUserId` | none    | The `[User].Id` of a profile editor: the reports are regenerated as that user, who CDC.Api checks and records |
+
+Set them only as overrides of a one-off task (`aws ecs run-task` with the CDC.Web task definition and `containerOverrides`
+`environment` of `StoredReportRegeneration__Mode` and `StoredReportRegeneration__ActingUserId`; a one-time EventBridge Scheduler
+schedule can start it overnight), never on the service. Do a `DryRun` first and compare its count with the `Regenerate` rows of
+`src/CDC.Database/Queries/ListStoredProfileReportsWithOldLinks.sql`. The run logs `9600` when it starts, `9608` for each report
+regenerated, errors as `9603`, `9604`, `9609` and `9610`, and a summary `9601`; it exits `0` when every report was dealt with, `1`
+when any failed (run it again) and `2` when `ActingUserId` is missing. Locally:
+`dotnet run --project src/CDC.Web -- StoredReportRegeneration:Mode=DryRun StoredReportRegeneration:ActingUserId=<user id>`.
+
+The reports users uploaded on the Static reports page were made outside D2R2 and cannot be regenerated:
+`src/CDC.Database/Queries/ListUploadedReportsWithOldLinks.sql` lists the ones to update by hand and re-upload.
+
 
 ## Spell check (CDC.Web)
 

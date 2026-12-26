@@ -14,6 +14,7 @@ using CDC.Web.Features.Account;
 using CDC.Web.Features.DiseaseRanking;
 using CDC.Web.Features.Health;
 using CDC.Web.Features.LoadTesting;
+using CDC.Web.Features.ReportRegeneration;
 using CDC.Web.Infrastructure;
 using CDC.Web.Infrastructure.Pdf;
 using CDC.Web.Infrastructure.Reports;
@@ -228,6 +229,10 @@ builder.Services.AddScoped<FullProfileReportPdfBuilder>();
 builder.Services.AddScoped<IProfileReportPdfBuilder>(services => services.GetRequiredService<FullProfileReportPdfBuilder>());
 builder.Services.AddScoped<IBespokeReportPdfBuilder, BespokeReportPdfBuilder>();
 
+// The one-time job that regenerates the stored reports the legacy site generated; see StoredReportRegenerationRunner.
+builder.Services.Configure<StoredReportRegenerationOptions>(builder.Configuration.GetSection(StoredReportRegenerationOptions.SectionName));
+builder.Services.AddScoped<StoredReportRegenerationJob>();
+
 builder.Services.AddHttpClient<IBespokeReportTemplatesApiService, BespokeReportTemplatesApiService>(client =>
 {
     client.BaseAddress = apiBaseUri;
@@ -365,6 +370,17 @@ if (!builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
+
+// A one-off run of this task with StoredReportRegeneration__Mode set does that job, then exits without serving requests.
+var storedReportRegenerationMode = StoredReportRegenerationOptions.ModeIn(app.Configuration);
+
+if (storedReportRegenerationMode != StoredReportRegenerationMode.Off)
+{
+    Environment.ExitCode = await StoredReportRegenerationRunner.RunAsync(app.Services, storedReportRegenerationMode, CancellationToken.None);
+    await app.DisposeAsync();
+
+    return;
+}
 
 // Must run before anything reads Request.Scheme/Host (including UseExceptionHandler and the OIDC
 // handlers) - the ALB terminates TLS and talks plain HTTP to this ECS task, so without this,

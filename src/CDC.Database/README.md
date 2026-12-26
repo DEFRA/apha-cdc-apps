@@ -9,6 +9,21 @@ connection - the same script, unedited, every time.
 sqlcmd -S <server> -d <database> -i Scripts\0056-AddSsoUserIdExtToUser.sql
 ```
 
+## Queries
+
+`Queries` holds read-only reports for the business, which change nothing and are not tracked below; run them whenever they are needed,
+in any environment, and save the result as CSV (`-s "|" -W -o <file>`, or SSMS "Save Results As").
+
+| Query | Lists |
+|---|---|
+| `ListStoredProfileReportsWithOldLinks.sql` | Every disease profile report stored in `[ProfileVersionReport]`, who generated it (legacy TallPDF or this application) and the action: `Regenerate` (current version: the Regenerate link, or the one-off job in the main README), `Cannot regenerate (superseded)`, `Review profile answers` or `None` |
+| `ListUploadedReportsWithOldLinks.sql` | Every uploaded static report and user manual version (`[StaticReportVersion]`) with an old address behind a link (`Update and re-upload`), or whose links could not be searched (`Open and check`) |
+
+Both search the PDF bytes for the old addresses listed at the top of the script, which can be added to. Only the links (annotations) of a
+PDF can be searched: page text is compressed. A legacy-generated profile report is listed as needing regeneration whether or not a link
+was found, because its front page prints the old reports address as text. On a copy of the UAT database (1,578 stored reports, 65 uploaded
+versions, compatibility level 100) they took 34 and 2 seconds.
+
 ## Applied-to tracker
 
 There is no journal table, so track what has been run here:
