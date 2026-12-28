@@ -6,7 +6,7 @@
     Layout = "_ProfileSectionTabLayout";
 }
 @* Mirrors legacy EditProfileAllRevisionDates.aspx: Save above the tabs, then the box with the result messages, "Set For All Sections:",
-   one block per section and a second Save at its foot, and under the box the right-aligned Publish links. *@
+   one block per section and a second Save at its foot, and under the box the right-aligned Publish button. *@
 @if (Model.CurrentSection is not null)
 {
     var tabsModel = Model.BuildTabs(panelId: "profile-all-revision-dates-panel");
@@ -110,37 +110,18 @@
     </form>
 
     @* Outside the form, as each confirmation dialog has a form of its own. *@
-    @if (Model.CanPublishPublic || Model.CanPublishDefranetOnly)
+    @if (Model.CanPublish)
     {
         <div class="app-publish-links govuk-body">
-            @if (Model.CanPublishPublic)
-            {
-                <button type="button" class="govuk-link app-link-button" data-confirm-target="#confirmPublishPublicModal">Publish (public)</button>
-            }
-            @if (Model.CanPublishDefranetOnly)
-            {
-                <button type="button" class="govuk-link app-link-button" data-confirm-target="#confirmPublishDefranetOnlyModal">Publish (Defranet only)</button>
-            }
+            <button type="button" class="govuk-link app-link-button" data-confirm-target="#confirmPublishModal">Publish</button>
         </div>
 
-        @if (Model.CanPublishPublic)
-        {
-            <partial name="_ConfirmActionModal" model="@(new ConfirmActionModalViewModel(
-                "confirmPublishPublicModal",
-                "Are you sure you want to publish this profile and make it public (this cannot be undone)?",
-                "PublishPublic",
-                Model.ProfileId,
-                Model.CurrentSection.Id))" />
-        }
-        @if (Model.CanPublishDefranetOnly)
-        {
-            <partial name="_ConfirmActionModal" model="@(new ConfirmActionModalViewModel(
-                "confirmPublishDefranetOnlyModal",
-                "Are you sure you want to publish this profile but not make it public?",
-                "PublishDefranetOnly",
-                Model.ProfileId,
-                Model.CurrentSection.Id))" />
-        }
+        <partial name="_ConfirmActionModal" model="@(new ConfirmActionModalViewModel(
+            "confirmPublishModal",
+            "Are you sure you want to publish this profile?",
+            "Publish",
+            Model.ProfileId,
+            Model.CurrentSection.Id))" />
     }
 }
 

@@ -69,7 +69,6 @@ public class MenuPageAuthorizationIntegrationTests : IClassFixture<CdcWebTestFac
     [InlineData("/DiseaseRanking/EditFilters")]
     [InlineData("/SurveillanceProfiles/MaintainContributors/6f1c2a3b-0000-4000-8000-000000000001")]
     [InlineData("/SurveillanceProfiles/CreateNewDraftVersion/6f1c2a3b-0000-4000-8000-000000000001")]
-    [InlineData("/SurveillanceProfiles/PublishPublic/6f1c2a3b-0000-4000-8000-000000000001")]
     public async Task PolicyProfileUser_IsRefusedPagesTheirRoleDoesNotInclude(string path)
     {
         var client = await _factory.SignedInClientWithPermissionsAsync(isProfileEditor: false, isPolicyProfileUser: true);

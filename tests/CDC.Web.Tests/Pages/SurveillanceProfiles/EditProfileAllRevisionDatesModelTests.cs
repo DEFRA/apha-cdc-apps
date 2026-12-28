@@ -304,19 +304,18 @@ public class EditProfileAllRevisionDatesModelTests
     }
 
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    public async Task OnGetAsync_OffersEachPublishLink_ToWhoeverMayUseIt(bool canPublishPublic, bool canPublishDefranetOnly)
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    [InlineData(false, false, false)]
+    public async Task OnGetAsync_OffersPublish_OnlyWhenTheProfileMayBePublished(bool canPublishPublic, bool canPublishDefranetOnly, bool expected)
     {
         var profile = DraftProfile() with { LinkVisibility = new ManageProfileLinkVisibilityDto { CanPublishPublic = canPublishPublic, CanPublishDefranetOnly = canPublishDefranetOnly } };
         var (pageModel, _) = CreatePublishPage(profile);
 
         await pageModel.OnGetAsync(CancellationToken.None);
 
-        Assert.Equal(canPublishPublic, pageModel.CanPublishPublic);
-        Assert.Equal(canPublishDefranetOnly, pageModel.CanPublishDefranetOnly);
+        Assert.Equal(expected, pageModel.CanPublish);
     }
 
     [Fact]
@@ -326,48 +325,28 @@ public class EditProfileAllRevisionDatesModelTests
 
         await pageModel.OnGetAsync(CancellationToken.None);
 
-        Assert.False(pageModel.CanPublishPublic);
-        Assert.False(pageModel.CanPublishDefranetOnly);
+        Assert.False(pageModel.CanPublish);
     }
 
     [Fact]
-    public async Task OnPostPublishPublicAsync_PublishesAndMakesItPublic_ThenGoesToTheNewVersionsProfileReports()
+    public async Task OnPostPublishAsync_PublishesWithoutMakingItPublic_ThenGoesToTheNewVersionsProfileReports()
     {
         var newVersionId = Guid.NewGuid();
         var (pageModel, api) = CreatePublishPage(PublishableDraft(), Published(newVersionId));
 
-        var result = await pageModel.OnPostPublishPublicAsync(CancellationToken.None);
-
-        var redirect = Assert.IsType<RedirectToPageResult>(result);
-        Assert.Equal("/SurveillanceProfiles/ProfileReports", redirect.PageName);
-        Assert.Equal(newVersionId, redirect.RouteValues!["profileVersionId"]);
-        Assert.Equal(ProfileId, api.PublishedProfileId);
-        Assert.True(api.PublishedAsPublic);
-        Assert.Equal("Successfully published this profile and made it public.", pageModel.SuccessMessage);
-        Assert.True(pageModel.GenerateReports);
-    }
-
-    [Fact]
-    public async Task OnPostPublishDefranetOnlyAsync_PublishesWithoutMakingItPublic_ThenGoesToTheNewVersionsProfileReports()
-    {
-        var newVersionId = Guid.NewGuid();
-        var (pageModel, api) = CreatePublishPage(PublishableDraft(), Published(newVersionId));
-
-        var result = await pageModel.OnPostPublishDefranetOnlyAsync(CancellationToken.None);
+        var result = await pageModel.OnPostPublishAsync(CancellationToken.None);
 
         var redirect = Assert.IsType<RedirectToPageResult>(result);
         Assert.Equal("/SurveillanceProfiles/ProfileReports", redirect.PageName);
         Assert.Equal(newVersionId, redirect.RouteValues!["profileVersionId"]);
         Assert.Equal(ProfileId, api.PublishedProfileId);
         Assert.False(api.PublishedAsPublic);
-        Assert.Equal("Successfully published this profile but did not make it public.", pageModel.SuccessMessage);
+        Assert.Equal("Profile published", pageModel.SuccessMessage);
         Assert.True(pageModel.GenerateReports);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task OnPostPublishAsync_ListsTheValidationErrors_AndStaysOnTheTab_WhenTheDraftIsInvalid(bool isPublic)
+    [Fact]
+    public async Task OnPostPublishAsync_ListsTheValidationErrors_AndStaysOnTheTab_WhenTheDraftIsInvalid()
     {
         ProfileSectionInvalidReasonDto[] reasons =
         [
@@ -376,12 +355,10 @@ public class EditProfileAllRevisionDatesModelTests
         ];
         var (pageModel, api) = CreatePublishPage(PublishableDraft(), new PublishProfileResult(PublishProfileOutcome.InvalidProfile, null, null) { InvalidReasons = reasons });
 
-        var result = isPublic
-            ? await pageModel.OnPostPublishPublicAsync(CancellationToken.None)
-            : await pageModel.OnPostPublishDefranetOnlyAsync(CancellationToken.None);
+        var result = await pageModel.OnPostPublishAsync(CancellationToken.None);
 
         Assert.IsType<PageResult>(result);
-        Assert.Equal(isPublic, api.PublishedAsPublic);
+        Assert.False(api.PublishedAsPublic);
         Assert.Equal(reasons, pageModel.InvalidReasons);
         Assert.Null(pageModel.PublishErrorMessage);
         Assert.Null(pageModel.SuccessMessage);
@@ -394,11 +371,11 @@ public class EditProfileAllRevisionDatesModelTests
     [InlineData(PublishProfileOutcome.Conflict, "You cannot publish a profile based on an already published version.")]
     [InlineData(PublishProfileOutcome.Forbidden, "You do not have permission to publish this profile.")]
     [InlineData(PublishProfileOutcome.NotFound, "This profile could not be found. Another user may have already deleted it.")]
-    public async Task OnPostPublishPublicAsync_ShowsTheMessageOfTheRuleThatWasBroken_WhenThePublishIsRefused(PublishProfileOutcome outcome, string message)
+    public async Task OnPostPublishAsync_ShowsTheMessageOfTheRuleThatWasBroken_WhenThePublishIsRefused(PublishProfileOutcome outcome, string message)
     {
         var (pageModel, _) = CreatePublishPage(PublishableDraft(), new PublishProfileResult(outcome, null, message));
 
-        var result = await pageModel.OnPostPublishPublicAsync(CancellationToken.None);
+        var result = await pageModel.OnPostPublishAsync(CancellationToken.None);
 
         Assert.IsType<PageResult>(result);
         Assert.Equal(message, pageModel.PublishErrorMessage);
@@ -409,11 +386,11 @@ public class EditProfileAllRevisionDatesModelTests
     }
 
     [Fact]
-    public async Task OnPostPublishDefranetOnlyAsync_FallsBackToAGenericMessage_WhenTheRefusalHasNone()
+    public async Task OnPostPublishAsync_FallsBackToAGenericMessage_WhenTheRefusalHasNone()
     {
         var (pageModel, _) = CreatePublishPage(PublishableDraft(), new PublishProfileResult(PublishProfileOutcome.Error, null, null));
 
-        await pageModel.OnPostPublishDefranetOnlyAsync(CancellationToken.None);
+        await pageModel.OnPostPublishAsync(CancellationToken.None);
 
         Assert.Equal("We could not publish the profile. Try again later.", pageModel.PublishErrorMessage);
     }
@@ -422,11 +399,11 @@ public class EditProfileAllRevisionDatesModelTests
     [InlineData(typeof(HttpRequestException))]
     [InlineData(typeof(TaskCanceledException))]
     [InlineData(typeof(NotSupportedException))]
-    public async Task OnPostPublishPublicAsync_ShowsAnError_WhenCdcApiCannotBeReached(Type exceptionType)
+    public async Task OnPostPublishAsync_ShowsAnError_WhenCdcApiCannotBeReached(Type exceptionType)
     {
         var (pageModel, _) = CreatePublishPage(PublishableDraft(), throwOnPublish: (Exception)Activator.CreateInstance(exceptionType)!);
 
-        var result = await pageModel.OnPostPublishPublicAsync(CancellationToken.None);
+        var result = await pageModel.OnPostPublishAsync(CancellationToken.None);
 
         Assert.IsType<PageResult>(result);
         Assert.Equal("We could not publish the profile. Try again later.", pageModel.PublishErrorMessage);
@@ -435,22 +412,22 @@ public class EditProfileAllRevisionDatesModelTests
     }
 
     [Fact]
-    public async Task OnPostPublishPublicAsync_ReturnsNotFound_WithoutPublishing_WhenTheUserCannotViewTheRevisionDates()
+    public async Task OnPostPublishAsync_ReturnsNotFound_WithoutPublishing_WhenTheUserCannotViewTheRevisionDates()
     {
-        var (pageModel, api) = CreatePublishPage(Profile() with { LinkVisibility = new ManageProfileLinkVisibilityDto { CanPublishPublic = true } });
+        var (pageModel, api) = CreatePublishPage(Profile() with { LinkVisibility = new ManageProfileLinkVisibilityDto { CanPublishDefranetOnly = true } });
 
-        var result = await pageModel.OnPostPublishPublicAsync(CancellationToken.None);
+        var result = await pageModel.OnPostPublishAsync(CancellationToken.None);
 
         Assert.IsType<NotFoundResult>(result);
         Assert.Null(api.PublishedProfileId);
     }
 
     [Fact]
-    public async Task OnPostPublishDefranetOnlyAsync_ShowsThePageWithoutPublishing_WhenTheProfileHasNoVersion()
+    public async Task OnPostPublishAsync_ShowsThePageWithoutPublishing_WhenTheProfileHasNoVersion()
     {
         var (pageModel, api) = CreatePublishPage(Profile(currentProfileVersionId: Guid.Empty) with { LinkVisibility = new ManageProfileLinkVisibilityDto { CanPublishDefranetOnly = true } });
 
-        var result = await pageModel.OnPostPublishDefranetOnlyAsync(CancellationToken.None);
+        var result = await pageModel.OnPostPublishAsync(CancellationToken.None);
 
         Assert.IsType<PageResult>(result);
         Assert.True(pageModel.HasNoVersion);

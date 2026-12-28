@@ -97,18 +97,8 @@
                     <dd class="govuk-summary-list__value">@Model.Profile.ScenarioTitle</dd>
                 </div>
                 <div class="govuk-summary-list__row">
-                    <dt class="govuk-summary-list__key">Latest published version (public)</dt>
-                    <dd class="govuk-summary-list__value">@Model.Profile.LatestPublishedVersionPublic</dd>
-                </div>
-                <div class="govuk-summary-list__row">
-                    <dt class="govuk-summary-list__key">Latest published version (DefraNet only)</dt>
-                    <dd class="govuk-summary-list__value">
-                        @Model.Profile.LatestPublishedVersionDefraNetOnly
-                        @if (Model.Profile.LinkVisibility.CanAllowPublicAccess)
-                        {
-                            <button type="button" class="govuk-link app-link-button govuk-!-margin-left-3" data-confirm-target="#confirmAllowPublicAccessModal">Allow public access</button>
-                        }
-                    </dd>
+                    <dt class="govuk-summary-list__key">Latest published version</dt>
+                    <dd class="govuk-summary-list__value">@Model.Profile.LatestPublishedVersionDefraNetOnly</dd>
                 </div>
                 <div class="govuk-summary-list__row">
                     <dt class="govuk-summary-list__key">Latest draft version</dt>
@@ -173,16 +163,10 @@
                         <a class="govuk-link" asp-page="./ProfileProperties" asp-route-cloneProfileVersionId="@Model.Profile.LatestVersionId" asp-route-scenario="true">Clone new scenario</a>
                     </li>
                 }
-                @if (Model.Profile.LinkVisibility.CanPublishPublic)
-                {
-                    <li>
-                        <button type="button" class="govuk-link app-link-button" data-confirm-target="#confirmPublishPublicModal">Publish (public)</button>
-                    </li>
-                }
                 @if (Model.Profile.LinkVisibility.CanPublishDefranetOnly)
                 {
                     <li>
-                        <button type="button" class="govuk-link app-link-button" data-confirm-target="#confirmPublishDefranetOnlyModal">Publish (Defranet only)</button>
+                        <button type="button" class="govuk-link app-link-button" data-confirm-target="#confirmPublishModal">Publish</button>
                     </li>
                 }
             </ul>
@@ -203,28 +187,12 @@
                     "DeleteCurrentVersion",
                     Model.ProfileId))" />
             }
-            @if (Model.Profile.LinkVisibility.CanPublishPublic)
-            {
-                <partial name="_ConfirmActionModal" model="@(new ConfirmActionModalViewModel(
-                    "confirmPublishPublicModal",
-                    "Are you sure you want to publish this profile and make it public (this cannot be undone)?",
-                    "PublishPublic",
-                    Model.ProfileId))" />
-            }
             @if (Model.Profile.LinkVisibility.CanPublishDefranetOnly)
             {
                 <partial name="_ConfirmActionModal" model="@(new ConfirmActionModalViewModel(
-                    "confirmPublishDefranetOnlyModal",
-                    "Are you sure you want to publish this profile but not make it public?",
-                    "PublishDefranetOnly",
-                    Model.ProfileId))" />
-            }
-            @if (Model.Profile.LinkVisibility.CanAllowPublicAccess)
-            {
-                <partial name="_ConfirmActionModal" model="@(new ConfirmActionModalViewModel(
-                    "confirmAllowPublicAccessModal",
-                    "Are you sure you want to make this profile version public (this cannot be undone)?",
-                    "AllowPublicAccess",
+                    "confirmPublishModal",
+                    "Are you sure you want to publish this profile?",
+                    "Publish",
                     Model.ProfileId))" />
             }
         }

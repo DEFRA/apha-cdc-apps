@@ -105,11 +105,8 @@ public abstract class ProfileSectionTabPageModel(
     /// <summary>Gets a value indicating whether the "All Revision dates" tab is shown (legacy <c>CanGetRevisionInformation()</c>).</summary>
     public bool CanViewAllRevisionDates { get; private set; }
 
-    /// <summary>Gets a value indicating whether the "Publish (public)" link is offered on the All Revision dates tab (legacy <c>Profile.CanPublishPublic()</c>).</summary>
-    public bool CanPublishPublic { get; private set; }
-
-    /// <summary>Gets a value indicating whether the "Publish (Defranet only)" link is offered on the All Revision dates tab (legacy <c>Profile.CanPublish()</c>).</summary>
-    public bool CanPublishDefranetOnly { get; private set; }
+    /// <summary>Gets a value indicating whether the Publish button is offered on the All Revision dates tab (legacy <c>Profile.CanPublish()</c>).</summary>
+    public bool CanPublish { get; private set; }
 
     /// <summary>Gets the profile's current version id, posted back by forms. <see cref="Guid.Empty"/> when the
     /// profile has no current version.</summary>
@@ -369,8 +366,7 @@ public abstract class ProfileSectionTabPageModel(
         CanViewReviewComments = profile.CanViewReviewComments;
         CanViewContributions = profile.CanViewContributions;
         CanViewAllRevisionDates = profile.CanViewAllRevisionDates;
-        CanPublishPublic = profile.LinkVisibility.CanPublishPublic;
-        CanPublishDefranetOnly = profile.LinkVisibility.CanPublishDefranetOnly;
+        CanPublish = profile.LinkVisibility.CanPublishDefranetOnly;
     }
 
     /// <summary>Whether the user may edit one section. A profile editor may edit every section; an author only the sections

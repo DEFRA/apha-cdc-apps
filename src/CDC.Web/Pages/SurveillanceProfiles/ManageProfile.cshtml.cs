@@ -71,21 +71,6 @@ public class ManageProfileModel : PageModel
             LogLevel.Information,
             new EventId(11, nameof(LogProfileNotPublishedMessage)),
             "Profile '{ProfileId}' was not published (public: {IsPublic}): it has {ValidationErrorCount} validation errors");
-    private static readonly Action<ILogger, Guid, Guid, Exception?> LogMadeProfileVersionPublicMessage =
-        LoggerMessage.Define<Guid, Guid>(
-            LogLevel.Information,
-            new EventId(12, nameof(LogMadeProfileVersionPublicMessage)),
-            "Made version '{ProfileVersionId}' of profile '{ProfileId}' public");
-    private static readonly Action<ILogger, Guid, Guid, Exception?> LogFailedToMakeProfileVersionPublicMessage =
-        LoggerMessage.Define<Guid, Guid>(
-            LogLevel.Error,
-            new EventId(13, nameof(LogFailedToMakeProfileVersionPublicMessage)),
-            "Failed to make version '{ProfileVersionId}' of profile '{ProfileId}' public");
-    private static readonly Action<ILogger, Guid, Exception?> LogCannotMakeProfileVersionPublicMessage =
-        LoggerMessage.Define<Guid>(
-            LogLevel.Warning,
-            new EventId(14, nameof(LogCannotMakeProfileVersionPublicMessage)),
-            "Profile '{ProfileId}' was not made public: its current published version cannot be made public");
 
     private readonly IApiClient apiClient;
     private readonly ILogger<ManageProfileModel> logger;
@@ -229,15 +214,15 @@ public class ManageProfileModel : PageModel
     }
 
     /// <summary>
-    /// Publishes the profile's current draft version as a new published version, matching the legacy
-    /// <c>lnkPublish_Click</c> handler shared by <c>lnkPublishPublic</c> and <c>lnkPublish</c>: the draft is validated first
-    /// (<c>profileData.Validate()</c>) and, when it has any validation errors, they are listed on this page and nothing is
-    /// published; otherwise <c>profileData.Publish(makePublic)</c> creates the new version and the browser is redirected to its
-    /// Profile reports page, as the legacy page did with <c>ProfileReports.aspx</c>. When a publish rule is broken, redisplays
-    /// Manage profile with the rule's message, matching the legacy <c>lblError</c>.
+    /// Publishes the profile's current draft version as a new published version, matching the legacy <c>lnkPublish_Click</c> handler as the
+    /// DefraNet-only <c>lnkPublish</c> link ran it: the draft is validated first (<c>profileData.Validate()</c>) and, when it has any validation
+    /// errors, they are listed on this page and nothing is published; otherwise <c>profileData.Publish(False)</c> creates the new version, which
+    /// is not made public, and the browser is redirected to its Profile reports page, as the legacy page did with <c>ProfileReports.aspx</c>.
+    /// When a publish rule is broken, redisplays Manage profile with the rule's message, matching the legacy <c>lblError</c>.
     /// </summary>
-    private async Task<IActionResult> PublishAsync(bool isPublic, string successMessage, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnPostPublishAsync(CancellationToken cancellationToken)
     {
+        const bool isPublic = false;
         var loaded = await LoadProfileAsync(cancellationToken);
 
         if (!loaded)
@@ -251,7 +236,7 @@ public class ManageProfileModel : PageModel
         {
             case PublishProfileOutcome.Success:
                 LogPublishedProfileMessage(logger, ProfileId, isPublic, null);
-                SuccessMessage = successMessage;
+                SuccessMessage = "Profile published";
                 GenerateReports = true;
 
                 return RedirectToPage("/SurveillanceProfiles/ProfileReports", new { profileVersionId = result.NewProfileVersionId });
@@ -269,56 +254,6 @@ public class ManageProfileModel : PageModel
 
                 return loaded || HasError ? Page() : NotFound();
         }
-    }
-
-    /// <summary>Publishes the profile publicly - see <see cref="PublishAsync"/>.</summary>
-    public Task<IActionResult> OnPostPublishPublicAsync(CancellationToken cancellationToken) =>
-        PublishAsync(isPublic: true, "Successfully published this profile and made it public.", cancellationToken);
-
-    /// <summary>Publishes the profile for DefraNet only (not public) - see <see cref="PublishAsync"/>.</summary>
-    public Task<IActionResult> OnPostPublishDefranetOnlyAsync(CancellationToken cancellationToken) =>
-        PublishAsync(isPublic: false, "Successfully published this profile but did not make it public.", cancellationToken);
-
-    /// <summary>
-    /// Makes the profile's current published version public, matching the legacy <c>lnkChangePublicAccess_Command</c> handler
-    /// (<c>SetProfileVersionPublicAccessCommand.SetProfileVersionPublic(CurrentProfile.CurrentPublishedVersion.Id)</c>, then the profile is
-    /// reloaded and the page redisplayed): the browser stays on Manage profile, which then shows the version as public and no longer offers
-    /// "Allow public access". Like the legacy link, which was only shown when the change was allowed, nothing is changed unless the freshly
-    /// loaded profile still allows it.
-    /// </summary>
-    public async Task<IActionResult> OnPostAllowPublicAccessAsync(CancellationToken cancellationToken)
-    {
-        var loaded = await LoadProfileAsync(cancellationToken);
-
-        if (!loaded)
-        {
-            return HasError ? Page() : NotFound();
-        }
-
-        if (!Profile!.LinkVisibility.CanAllowPublicAccess)
-        {
-            LogCannotMakeProfileVersionPublicMessage(logger, ProfileId, null);
-            StatusErrorMessage = "This profile version cannot be made public.";
-
-            return Page();
-        }
-
-        var profileVersionId = Profile.CurrentPublishedVersionId;
-
-        if (await apiClient.SetProfileVersionPublicAccessAsync(profileVersionId, cancellationToken))
-        {
-            LogMadeProfileVersionPublicMessage(logger, profileVersionId, ProfileId, null);
-            StatusMessage = "Successfully made the latest published version public.";
-        }
-        else
-        {
-            LogFailedToMakeProfileVersionPublicMessage(logger, profileVersionId, ProfileId, null);
-            StatusErrorMessage = "This profile version could not be made public. Please try again.";
-        }
-
-        loaded = await LoadProfileAsync(cancellationToken);
-
-        return loaded || HasError ? Page() : NotFound();
     }
 
     private async Task<bool> LoadProfileAsync(CancellationToken cancellationToken)
