@@ -128,9 +128,10 @@ public static class ReviewEmailComposer
 
         foreach (var review in list)
         {
-            body.Append("* ").Append(review.Number.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(Clean(review.Name))
-                .Append(" - ").Append(review.Type).Append(" review, due ")
-                .Append(review.Date.ToString(DateFormat, CultureInfo.InvariantCulture)).Append('\n');
+            // Clean removes '*' from stored text, so a section name cannot open or close the emphasis.
+            body.Append("* **").Append(review.Number.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(Clean(review.Name))
+                .Append("** - ").Append(review.Type).Append(" review, *due ")
+                .Append(review.Date.ToString(DateFormat, CultureInfo.InvariantCulture)).Append("*\n");
         }
 
         body.Append('\n');
