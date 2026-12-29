@@ -66,11 +66,35 @@ public class ReviewEmailComposerTests
 
         var body = Body(UserWith("Ann", null, section));
 
-        body.Should().Contain("* 3 Case definition - policy review, due 18 October 2026")
-            .And.Contain("* 3 Case definition - author review, due 20 October 2026");
+        body.Should().Contain("* **3 Case definition** - policy review, *due 18 October 2026*")
+            .And.Contain("* **3 Case definition** - author review, *due 20 October 2026*");
         body.IndexOf("Overdue:", StringComparison.Ordinal).Should().BeLessThan(body.IndexOf("Due soon:", StringComparison.Ordinal));
 
         Body(UserWith("Ann", null, Section(new ReviewItem(Today, "Active")))).Should().NotContain("Overdue:");
+    }
+
+    [Fact]
+    public void Compose_BoldsTheSectionAndItalicisesTheDueDate_OnEveryReviewLine()
+    {
+        var section = Section(new ReviewItem(Today, "Active"), policy: new ReviewItem(Today.AddDays(-2), "Active"), number: 3, name: "Case definition");
+
+        var body = Body(UserWith("Ann", null, section));
+
+        body.Should().Contain("* **3 Case definition** - policy review, *due 18 October 2026*")
+            .And.Contain("* **3 Case definition** - author review, *due 20 October 2026*");
+    }
+
+    [Theory]
+    [InlineData("**Case** definition")]
+    [InlineData("Case *definition*")]
+    [InlineData("Case definition*")]
+    public void Compose_KeepsStoredMarkupFromBreakingTheReviewLineEmphasis(string sectionName)
+    {
+        var section = Section(new ReviewItem(Today, "Active"), number: 3, name: sectionName);
+
+        var body = Body(UserWith("Ann", null, section));
+
+        body.Should().Contain("* **3 Case definition** - author review, *due 20 October 2026*");
     }
 
     [Fact]
@@ -143,7 +167,7 @@ public class ReviewEmailComposerTests
         var body = Body(user);
 
         body.Should().Contain("You have 1 due soon review")
-            .And.NotContain("* 3 Transmission - policy review");
+            .And.NotContain("**3 Transmission** - policy review");
     }
 
     [Fact]
@@ -212,9 +236,9 @@ public class ReviewEmailComposerTests
 
         var body = Body(UserWith("Ann", null, section));
 
-        body.Should().Contain("* 3 Case definition - author review")
-            .And.NotContain("* 3 • Case definition")
-            .And.NotContain("* 3 · Case definition");
+        body.Should().Contain("* **3 Case definition** - author review")
+            .And.NotContain("**3 • Case definition")
+            .And.NotContain("**3 · Case definition");
     }
 
     [Theory]
@@ -286,8 +310,8 @@ public class ReviewEmailComposerTests
         body.Should().Contain("[Open the revision dates for this profile]");
         body.Should().Contain("[Download the changes since the published version (PDF)]");
         body.Should().Contain("## Brucellosis - version 2.0 (draft)");
-        body.Should().Contain("* 3 Case definition - policy review, due 30 September 2026");
-        body.Should().Contain("* 4 Diagnosis - VA review, due 22 October 2026");
+        body.Should().Contain("* **3 Case definition** - policy review, *due 30 September 2026*");
+        body.Should().Contain("* **4 Diagnosis** - VA review, *due 22 October 2026*");
         body.Should().Contain("## How to update a review");
         body.Should().Contain("D2R2 mailbox:\nD2R2@defra.gov.uk");
         body.Should().NotContain("Dear");
