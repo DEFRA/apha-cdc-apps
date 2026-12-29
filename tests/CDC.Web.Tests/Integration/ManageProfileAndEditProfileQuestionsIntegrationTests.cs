@@ -73,10 +73,11 @@ public class ManageProfileAndEditProfileQuestionsIntegrationTests : IClassFixtur
         Assert.Contains("Delete current version", body);
         Assert.Contains("Create new draft version", body);
         Assert.Contains("Are you sure you want to delete this profile version?", body);
-        Assert.Contains("Publish (public)", body);
-        Assert.Contains("Are you sure you want to publish this profile and make it public (this cannot be undone)?", body);
-        Assert.Contains("Publish (Defranet only)", body);
-        Assert.Contains("Are you sure you want to publish this profile but not make it public?", body);
+        Assert.Contains(">Publish</button>", body);
+        Assert.Contains("Are you sure you want to publish this profile?", body);
+        Assert.DoesNotContain("Publish (public)", body);
+        Assert.DoesNotContain("Publish (Defranet only)", body);
+        Assert.DoesNotContain("Allow public access", body);
     }
 
     [Fact]
