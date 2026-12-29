@@ -33,6 +33,22 @@ public class LandingPageSmokeTests : IClassFixture<CdcWebTestFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    // The tagline expands D2R2 as its logo does: "Decision Support", not "Decisions Support".
+    [Fact]
+    public async Task Index_ShowsTheTaglineWithDecisionSupport()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("<h1 class=\"govuk-heading-l\">Sign in to D2R2</h1>", body);
+        Assert.Contains("<p class=\"govuk-body\">Disease Briefing, Decision Support, Risk Assessment &amp; Ranking.</p>", body);
+        Assert.Contains("<p class=\"govuk-body\">Choose how you want to sign in.</p>", body);
+        Assert.DoesNotContain("Decisions Support", body);
+    }
+
     [Fact]
     public async Task QualityStatement_RequiresAuthentication()
     {
