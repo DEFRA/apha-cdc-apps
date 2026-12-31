@@ -63,7 +63,7 @@ public class ReviewNotificationsJobTests
 
         await CreateJob().RunAsync(CancellationToken.None);
 
-        message!.Body.Should().Contain("VA review").And.Contain("policy review").And.Contain("author review");
+        message!.Body.Should().Contain("VA review").And.Contain("Policy review").And.Contain("Author review");
     }
 
     [Fact]

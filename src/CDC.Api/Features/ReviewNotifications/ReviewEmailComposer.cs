@@ -96,7 +96,7 @@ public static class ReviewEmailComposer
             ? $"{profile.Title} - version {profile.Version} (draft)"
             : $"{profile.Title} ({profile.ScenarioTitle}) - version {profile.Version} (draft)");
 
-        body.Append("## ").Append(title).Append("\n\n");
+        body.Append("---\n\n# ").Append(title).Append("\n\n");
 
         if (baseUri is not null && profile.ProfileId != Guid.Empty)
         {
@@ -112,30 +112,19 @@ public static class ReviewEmailComposer
             body.Append('\n');
         }
 
-        AppendGroup(body, "Overdue:", reviews.Where(r => r.Overdue));
-        AppendGroup(body, "Due soon:", reviews.Where(r => !r.Overdue));
+        body.Append(Counts(reviews.Count(r => r.Overdue), reviews.Count(r => !r.Overdue))).Append("\n\n");
+
+        // Notify has no bold or italics, so a heading is the only way to make the section and its date stand out.
+        foreach (var review in reviews)
+        {
+            body.Append("## ").Append(review.Number.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(Clean(review.Name))
+                .Append(" - ").Append(review.Date.ToString(DateFormat, CultureInfo.InvariantCulture)).Append("\n\n")
+                .Append(review.Type).Append(" review: ").Append(review.Overdue ? "overdue" : "due soon").Append("\n\n");
+        }
     }
 
-    private static void AppendGroup(StringBuilder body, string heading, IEnumerable<DueReview> reviews)
-    {
-        var list = reviews.ToList();
-        if (list.Count == 0)
-        {
-            return;
-        }
-
-        body.Append(heading).Append("\n\n");
-
-        foreach (var review in list)
-        {
-            // Clean removes '*' from stored text, so a section name cannot open or close the emphasis.
-            body.Append("* **").Append(review.Number.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(Clean(review.Name))
-                .Append("** - ").Append(review.Type).Append(" review, *due ")
-                .Append(review.Date.ToString(DateFormat, CultureInfo.InvariantCulture)).Append("*\n");
-        }
-
-        body.Append('\n');
-    }
+    private static string Counts(int overdue, int dueSoon) =>
+        string.Join(", ", new[] { overdue > 0 ? $"{overdue} overdue" : null, dueSoon > 0 ? $"{dueSoon} due soon" : null }.OfType<string>());
 
     // Only a profile editor can change a review's status, so step 3 is left out for everyone else.
     private static void AppendInstructions(StringBuilder body, string supportMailbox, bool canSetStatus)
@@ -162,8 +151,8 @@ public static class ReviewEmailComposer
             {
                 // Same order as the legacy table columns.
                 ToDueReview(s, "VA", s.Technical, now),
-                ToDueReview(s, "policy", s.Policy, now),
-                ToDueReview(s, "author", s.Author, now)
+                ToDueReview(s, "Policy", s.Policy, now),
+                ToDueReview(s, "Author", s.Author, now)
             })
             .OfType<DueReview>()
             .OrderBy(r => r.Number)
